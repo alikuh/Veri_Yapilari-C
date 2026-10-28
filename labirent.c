@@ -38,6 +38,59 @@
 char harita[MAKS_SATIR][MAKS_SUTUN];
 int satirSayisi, sutunSayisi; /* her ikisi de tek sayi: 2 * hucre + 1 */
 
+typedef struct
+{
+    int r, c;
+} Konum;
+
+/* ---------- Yigin (Stack): dinamik dizi, gerekirse iki katina buyur ---------- */
+
+typedef struct
+{
+    Konum *veri;
+    int tepe; /* eleman sayisi; en ustteki eleman veri[tepe - 1] */
+    int kapasite;
+} Yigin;
+
+void yiginOlustur(Yigin *y, int kapasite)
+{
+    y->veri = malloc(kapasite * sizeof(Konum));
+    y->tepe = 0;
+    y->kapasite = kapasite;
+}
+
+void yiginEkle(Yigin *y, Konum k) /* push */
+{
+    if (y->tepe == y->kapasite)
+    {
+        y->kapasite *= 2;
+        y->veri = realloc(y->veri, y->kapasite * sizeof(Konum));
+    }
+    y->veri[y->tepe++] = k;
+}
+
+Konum yiginCikar(Yigin *y) /* pop */
+{
+    return y->veri[--y->tepe];
+}
+
+Konum yiginTepe(Yigin *y) /* peek */
+{
+    return y->veri[y->tepe - 1];
+}
+
+int yiginBosMu(Yigin *y)
+{
+    return y->tepe == 0;
+}
+
+void yiginYoket(Yigin *y)
+{
+    free(y->veri);
+    y->veri = NULL;
+    y->tepe = y->kapasite = 0;
+}
+
 /* ---------- Terminal ---------- */
 
 void terminalHazirla()
