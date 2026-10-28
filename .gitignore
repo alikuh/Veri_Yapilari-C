@@ -1,0 +1,6 @@
+# Derleme ciktilari
+*.exe
+*.o
+*.obj
+*.pdb
+*.ilk
