@@ -404,9 +404,41 @@ void fareyiKostur(Konum baslangic, Konum hedef)
     yiginYoket(&rota);
 }
 
+/* ---------- Istatistik paneli ---------- */
+
+/* Gercek (duvar saati) zamani milisaniye olarak; clock() Linux'ta bekleme suresini saymaz */
+double simdiMs()
+{
+#ifdef _WIN32
+    return (double)GetTickCount64();
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000.0 + ts.tv_nsec / 1e6;
+#endif
+}
+
+void panelYaz(Konum hedef, double sure)
+{
+    int hucreSayisi = ((satirSayisi - 1) / 2) * ((sutunSayisi - 1) / 2);
+    int yolUzunlugu = mesafe[hedef.r][hedef.c];
+    int satir = satirSayisi + UST_BOSLUK + 2;
+
+    printf("\x1b[0m\x1b[%d;1H", satir);
+    printf("\x1b[1;97mLabirent:\x1b[0m %d x %d hucre (%d oda)   \x1b[1;97mSure:\x1b[0m %.1f sn\n",
+           (sutunSayisi - 1) / 2, (satirSayisi - 1) / 2, hucreSayisi, sure);
+    printf("\x1b[38;5;214mYigin\x1b[0m  kazarken %d adim atti (her odaya bir girip bir cikti)\n",
+           uretimAdimi);
+    printf("\x1b[38;5;39mKuyruk\x1b[0m hedefi bulana kadar %d kareye bakti (%%%d)\n",
+           ziyaretSayisi, 100 * ziyaretSayisi / (satirSayisi * sutunSayisi));
+    printf("\x1b[38;5;231mFare\x1b[0m   en kisa yoldan %d adimda peynire ulasti\n", yolUzunlugu);
+    fflush(stdout);
+}
+
 int main()
 {
     srand((unsigned)time(NULL));
+    double basla = simdiMs();
     terminalHazirla();
     baslikYaz("Canli Labirent  |  1/2  Yigin labirenti kaziyor...");
     haritaHazirla();
@@ -420,9 +452,9 @@ int main()
     {
         baslikYaz("Canli Labirent  |  En kisa yol bulundu, fare peynire kosuyor!");
         fareyiKostur(baslangic, hedef);
+        baslikYaz("Canli Labirent  |  Bitti!");
+        panelYaz(hedef, (simdiMs() - basla) / 1000.0);
     }
-    bekle(1000);
-    printf("\x1b[%d;1H", satirSayisi + UST_BOSLUK + 1);
     terminalBirak();
     return 0;
 }
