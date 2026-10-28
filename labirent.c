@@ -3,7 +3,8 @@
  *
  * Terminalde gozunun onunde bir labirent kazilir ve cozulur.
  * Derle:  gcc -Wall -O2 labirent.c -o labirent.exe
- * Calistir: .\labirent.exe
+ * Calistir: .\labirent.exe        (her seferinde yeni labirent)
+ *           .\labirent.exe 42     (42 tohumuyla hep ayni labirent)
  */
 
 #include <stdio.h>
@@ -24,7 +25,7 @@
 #endif
 
 #define UST_BOSLUK 2 /* baslik icin ayrilan satir sayisi */
-#define ALT_BOSLUK 5 /* istatistik paneli icin ayrilan satir sayisi */
+#define ALT_BOSLUK 6 /* istatistik paneli icin ayrilan satir sayisi */
 #define MAKS_SATIR 61
 #define MAKS_SUTUN 121
 
@@ -435,13 +436,25 @@ void panelYaz(Konum hedef, double sure)
     fflush(stdout);
 }
 
-int main()
+int main(int argc, char *argv[])
 {
-    srand((unsigned)time(NULL));
+    /* Ayni tohum her zaman ayni labirenti uretir: .\labirent.exe 42 */
+    unsigned tohum = (argc > 1) ? (unsigned)strtoul(argv[1], NULL, 10) : (unsigned)time(NULL);
+    srand(tohum);
+
     double basla = simdiMs();
     terminalHazirla();
     baslikYaz("Canli Labirent  |  1/2  Yigin labirenti kaziyor...");
     haritaHazirla();
+
+    /* Buyuk labirentte de, kucukte de animasyon birkac saniye sursun */
+    int odaSayisi = ((satirSayisi - 1) / 2) * ((sutunSayisi - 1) / 2);
+    gecikme = 5000 / (2 * odaSayisi);
+    if (gecikme < 1)
+        gecikme = 1;
+    if (gecikme > 25)
+        gecikme = 25;
+
     labirentKaz();
 
     Konum baslangic = {1, 1};
@@ -454,6 +467,7 @@ int main()
         fareyiKostur(baslangic, hedef);
         baslikYaz("Canli Labirent  |  Bitti!");
         panelYaz(hedef, (simdiMs() - basla) / 1000.0);
+        printf("\x1b[2mAyni labirenti tekrar gormek icin: labirent.exe %u\x1b[0m", tohum);
     }
     terminalBirak();
     return 0;
