@@ -91,6 +91,54 @@ void yiginYoket(Yigin *y)
     y->tepe = y->kapasite = 0;
 }
 
+/* ---------- Kuyruk (Queue): dairesel (circular) dizi ---------- */
+
+typedef struct
+{
+    Konum *veri;
+    int bas;  /* siradaki cikacak elemanin indisi */
+    int son;  /* siradaki eklenecek yerin indisi */
+    int adet;
+    int kapasite;
+} Kuyruk;
+
+void kuyrukOlustur(Kuyruk *k, int kapasite)
+{
+    k->veri = malloc(kapasite * sizeof(Konum));
+    k->bas = k->son = k->adet = 0;
+    k->kapasite = kapasite;
+}
+
+int kuyrukEkle(Kuyruk *k, Konum x) /* enqueue; doluysa 0 doner */
+{
+    if (k->adet == k->kapasite)
+        return 0;
+    k->veri[k->son] = x;
+    k->son = (k->son + 1) % k->kapasite; /* sona gelince basa sar */
+    k->adet++;
+    return 1;
+}
+
+Konum kuyrukCikar(Kuyruk *k) /* dequeue */
+{
+    Konum x = k->veri[k->bas];
+    k->bas = (k->bas + 1) % k->kapasite;
+    k->adet--;
+    return x;
+}
+
+int kuyrukBosMu(Kuyruk *k)
+{
+    return k->adet == 0;
+}
+
+void kuyrukYoket(Kuyruk *k)
+{
+    free(k->veri);
+    k->veri = NULL;
+    k->bas = k->son = k->adet = k->kapasite = 0;
+}
+
 /* ---------- Terminal ---------- */
 
 void terminalHazirla()
