@@ -341,7 +341,7 @@ int labirentCoz(Konum baslangic, Konum hedef)
         {
             sonKatman = d;
             fflush(stdout);
-            bekle(gecikme * 2);
+            bekle(gecikme);
         }
 
         hucreCiz(simdiki.r, simdiki.c, gokkusagi[(d / 2) % GOKKUSAGI_UZUNLUK]);
@@ -394,6 +394,13 @@ void fareyiKostur(Konum baslangic, Konum hedef)
     }
     yiginEkle(&rota, baslangic);
 
+    /* Yol ne kadar uzun olursa olsun kosu ~3 saniye sursun */
+    int adimGecikmesi = 3000 / rota.tepe;
+    if (adimGecikmesi < 5)
+        adimGecikmesi = 5;
+    if (adimGecikmesi > 60)
+        adimGecikmesi = 60;
+
     emojiCiz(hedef.r, hedef.c, RENK_ROTA, "\xF0\x9F\xA7\x80"); /* peynir */
     fflush(stdout);
     bekle(400);
@@ -410,7 +417,7 @@ void fareyiKostur(Konum baslangic, Konum hedef)
         emojiCiz(sonraki.r, sonraki.c, RENK_ROTA, "\xF0\x9F\x90\xAD");
         fare = sonraki;
         fflush(stdout);
-        bekle(gecikme * 4);
+        bekle(adimGecikmesi);
     }
 
     yiginYoket(&rota);
@@ -461,7 +468,7 @@ int main(int argc, char *argv[])
 
     /* Buyuk labirentte de, kucukte de animasyon birkac saniye sursun */
     int odaSayisi = ((satirSayisi - 1) / 2) * ((sutunSayisi - 1) / 2);
-    gecikme = 5000 / (2 * odaSayisi);
+    gecikme = 4000 / (2 * odaSayisi);
     if (gecikme < 1)
         gecikme = 1;
     if (gecikme > 25)
