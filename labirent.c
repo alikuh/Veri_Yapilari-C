@@ -293,6 +293,71 @@ void labirentKaz()
     yiginYoket(&yigin);
 }
 
+/* ---------- Cozum: kuyruk ile genislik oncelikli arama (BFS) ---------- */
+
+int gokkusagi[] = {196, 202, 208, 214, 220, 226, 190, 154, 118, 82, 46, 47, 48, 49, 50,
+                   51, 45, 39, 33, 27, 21, 57, 93, 129, 165, 201, 200, 199, 198, 197};
+#define GOKKUSAGI_UZUNLUK (int)(sizeof(gokkusagi) / sizeof(gokkusagi[0]))
+
+int mesafe[MAKS_SATIR][MAKS_SUTUN];  /* baslangica uzaklik, -1 = ziyaret edilmedi */
+Konum onceki[MAKS_SATIR][MAKS_SUTUN]; /* yolu geri izlemek icin: buraya nereden geldik */
+int ziyaretSayisi = 0;
+
+/* BFS hedefe ulasirsa 1 doner. Ayni uzakliktaki hucreler ayni renge boyanir,
+   boylece arama ekranda halka halka yayilan bir dalga gibi gorunur. */
+int labirentCoz(Konum baslangic, Konum hedef)
+{
+    for (int r = 0; r < satirSayisi; r++)
+        for (int c = 0; c < sutunSayisi; c++)
+            mesafe[r][c] = -1;
+
+    Kuyruk kuyruk;
+    kuyrukOlustur(&kuyruk, satirSayisi * sutunSayisi);
+
+    mesafe[baslangic.r][baslangic.c] = 0;
+    kuyrukEkle(&kuyruk, baslangic);
+    int bulundu = 0;
+    int sonKatman = 0;
+
+    while (!kuyrukBosMu(&kuyruk))
+    {
+        Konum simdiki = kuyrukCikar(&kuyruk);
+        int d = mesafe[simdiki.r][simdiki.c];
+        ziyaretSayisi++;
+
+        if (d != sonKatman) /* yeni bir katmana gectik: ekrani guncelle */
+        {
+            sonKatman = d;
+            fflush(stdout);
+            bekle(gecikme * 2);
+        }
+
+        hucreCiz(simdiki.r, simdiki.c, gokkusagi[(d / 2) % GOKKUSAGI_UZUNLUK]);
+
+        if (simdiki.r == hedef.r && simdiki.c == hedef.c)
+        {
+            bulundu = 1;
+            break;
+        }
+
+        for (int y = 0; y < 4; y++)
+        {
+            int nr = simdiki.r + dr[y];
+            int nc = simdiki.c + dc[y];
+            if (harita[nr][nc] == YOL && mesafe[nr][nc] == -1)
+            {
+                mesafe[nr][nc] = d + 1;
+                onceki[nr][nc] = simdiki;
+                kuyrukEkle(&kuyruk, (Konum){nr, nc});
+            }
+        }
+    }
+
+    fflush(stdout);
+    kuyrukYoket(&kuyruk);
+    return bulundu;
+}
+
 int main()
 {
     srand((unsigned)time(NULL));
@@ -300,6 +365,12 @@ int main()
     baslikYaz("Canli Labirent  |  1/2  Yigin labirenti kaziyor...");
     haritaHazirla();
     labirentKaz();
+
+    Konum baslangic = {1, 1};
+    Konum hedef = {satirSayisi - 2, sutunSayisi - 2};
+    bekle(500);
+    baslikYaz("Canli Labirent  |  2/2  Kuyruk cikisi ariyor...");
+    labirentCoz(baslangic, hedef);
     bekle(1000);
     printf("\x1b[%d;1H", satirSayisi + UST_BOSLUK + 1);
     terminalBirak();
