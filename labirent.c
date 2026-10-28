@@ -24,6 +24,19 @@
 #endif
 
 #define UST_BOSLUK 2 /* baslik icin ayrilan satir sayisi */
+#define ALT_BOSLUK 5 /* istatistik paneli icin ayrilan satir sayisi */
+#define MAKS_SATIR 61
+#define MAKS_SUTUN 121
+
+#define DUVAR 0
+#define YOL 1
+
+#define RENK_DUVAR 236
+#define RENK_YOL 252
+#define RENK_KAZICI 214
+
+char harita[MAKS_SATIR][MAKS_SUTUN];
+int satirSayisi, sutunSayisi; /* her ikisi de tek sayi: 2 * hucre + 1 */
 
 /* ---------- Terminal ---------- */
 
@@ -54,11 +67,73 @@ void baslikYaz(const char *metin)
     fflush(stdout);
 }
 
+/* Terminal penceresinin boyutunu ogren, olmazsa makul bir varsayilan dondur */
+void terminalBoyutu(int *genislik, int *yukseklik)
+{
+    *genislik = 80;
+    *yukseklik = 30;
+#ifdef _WIN32
+    CONSOLE_SCREEN_BUFFER_INFO bilgi;
+    if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &bilgi))
+    {
+        *genislik = bilgi.srWindow.Right - bilgi.srWindow.Left + 1;
+        *yukseklik = bilgi.srWindow.Bottom - bilgi.srWindow.Top + 1;
+    }
+#else
+    struct winsize ws;
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0)
+    {
+        *genislik = ws.ws_col;
+        *yukseklik = ws.ws_row;
+    }
+#endif
+}
+
+/* ---------- Harita ---------- */
+
+/* Her harita hucresi ekranda 2 karakter genisliginde bir renkli kare */
+void hucreCiz(int r, int c, int renk)
+{
+    printf("\x1b[%d;%dH\x1b[48;5;%dm  ", r + UST_BOSLUK + 1, c * 2 + 1, renk);
+}
+
+void haritaHazirla()
+{
+    int genislik, yukseklik;
+    terminalBoyutu(&genislik, &yukseklik);
+
+    int hucreGenislik = (genislik / 2 - 1) / 2;
+    int hucreYukseklik = (yukseklik - UST_BOSLUK - ALT_BOSLUK - 1) / 2;
+    if (hucreGenislik > (MAKS_SUTUN - 1) / 2)
+        hucreGenislik = (MAKS_SUTUN - 1) / 2;
+    if (hucreYukseklik > (MAKS_SATIR - 1) / 2)
+        hucreYukseklik = (MAKS_SATIR - 1) / 2;
+    if (hucreGenislik < 5)
+        hucreGenislik = 5;
+    if (hucreYukseklik < 3)
+        hucreYukseklik = 3;
+
+    sutunSayisi = 2 * hucreGenislik + 1;
+    satirSayisi = 2 * hucreYukseklik + 1;
+
+    for (int r = 0; r < satirSayisi; r++)
+    {
+        for (int c = 0; c < sutunSayisi; c++)
+        {
+            harita[r][c] = DUVAR;
+            hucreCiz(r, c, RENK_DUVAR);
+        }
+    }
+    fflush(stdout);
+}
+
 int main()
 {
     terminalHazirla();
     baslikYaz("Canli Labirent");
+    haritaHazirla();
     bekle(1000);
+    printf("\x1b[%d;1H", satirSayisi + UST_BOSLUK + 1);
     terminalBirak();
     return 0;
 }
