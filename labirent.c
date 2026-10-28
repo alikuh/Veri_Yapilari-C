@@ -358,6 +358,52 @@ int labirentCoz(Konum baslangic, Konum hedef)
     return bulundu;
 }
 
+/* ---------- En kisa yol: onceki[] zincirini yigin ile ters cevir ---------- */
+
+#define RENK_ROTA 231
+
+void emojiCiz(int r, int c, int renk, const char *emoji)
+{
+    printf("\x1b[%d;%dH\x1b[48;5;%dm%s", r + UST_BOSLUK + 1, c * 2 + 1, renk, emoji);
+}
+
+/* onceki[] hedeften baslangica dogru gider. Yigina atip geri cekince
+   sira kendiliginden baslangictan hedefe dogru olur. */
+void fareyiKostur(Konum baslangic, Konum hedef)
+{
+    Yigin rota;
+    yiginOlustur(&rota, 64);
+
+    Konum k = hedef;
+    while (k.r != baslangic.r || k.c != baslangic.c)
+    {
+        yiginEkle(&rota, k);
+        k = onceki[k.r][k.c];
+    }
+    yiginEkle(&rota, baslangic);
+
+    emojiCiz(hedef.r, hedef.c, RENK_ROTA, "\xF0\x9F\xA7\x80"); /* peynir */
+    fflush(stdout);
+    bekle(400);
+
+    Konum fare = yiginCikar(&rota);
+    emojiCiz(fare.r, fare.c, RENK_ROTA, "\xF0\x9F\x90\xAD"); /* fare */
+    fflush(stdout);
+    bekle(400);
+
+    while (!yiginBosMu(&rota))
+    {
+        Konum sonraki = yiginCikar(&rota);
+        hucreCiz(fare.r, fare.c, RENK_ROTA);
+        emojiCiz(sonraki.r, sonraki.c, RENK_ROTA, "\xF0\x9F\x90\xAD");
+        fare = sonraki;
+        fflush(stdout);
+        bekle(gecikme * 4);
+    }
+
+    yiginYoket(&rota);
+}
+
 int main()
 {
     srand((unsigned)time(NULL));
@@ -370,7 +416,11 @@ int main()
     Konum hedef = {satirSayisi - 2, sutunSayisi - 2};
     bekle(500);
     baslikYaz("Canli Labirent  |  2/2  Kuyruk cikisi ariyor...");
-    labirentCoz(baslangic, hedef);
+    if (labirentCoz(baslangic, hedef))
+    {
+        baslikYaz("Canli Labirent  |  En kisa yol bulundu, fare peynire kosuyor!");
+        fareyiKostur(baslangic, hedef);
+    }
     bekle(1000);
     printf("\x1b[%d;1H", satirSayisi + UST_BOSLUK + 1);
     terminalBirak();
