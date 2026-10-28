@@ -180,11 +180,78 @@ void haritaHazirla()
     fflush(stdout);
 }
 
+/* ---------- Uretim: yigin ile derinlik oncelikli geri izleme ---------- */
+
+int dr[4] = {-1, 0, 1, 0};
+int dc[4] = {0, 1, 0, -1};
+int gecikme = 6;
+int uretimAdimi = 0;
+
+void labirentKaz()
+{
+    Yigin yigin;
+    yiginOlustur(&yigin, 16);
+
+    Konum baslangic = {1, 1};
+    harita[1][1] = YOL;
+    yiginEkle(&yigin, baslangic);
+    hucreCiz(1, 1, RENK_KAZICI);
+
+    while (!yiginBosMu(&yigin))
+    {
+        Konum simdiki = yiginTepe(&yigin);
+
+        /* Henuz kazilmamis komsu hucreleri (2 adim otede) topla */
+        int adaylar[4], adaySayisi = 0;
+        for (int y = 0; y < 4; y++)
+        {
+            int nr = simdiki.r + 2 * dr[y];
+            int nc = simdiki.c + 2 * dc[y];
+            if (nr > 0 && nr < satirSayisi - 1 && nc > 0 && nc < sutunSayisi - 1 && harita[nr][nc] == DUVAR)
+            {
+                adaylar[adaySayisi++] = y;
+            }
+        }
+
+        hucreCiz(simdiki.r, simdiki.c, RENK_YOL);
+
+        if (adaySayisi == 0)
+        {
+            /* Cikmaz sokak: geri don */
+            yiginCikar(&yigin);
+            if (!yiginBosMu(&yigin))
+            {
+                Konum onceki = yiginTepe(&yigin);
+                hucreCiz(onceki.r, onceki.c, RENK_KAZICI);
+            }
+        }
+        else
+        {
+            /* Rastgele bir yon sec, aradaki duvari yik */
+            int y = adaylar[rand() % adaySayisi];
+            Konum yeni = {simdiki.r + 2 * dr[y], simdiki.c + 2 * dc[y]};
+            harita[simdiki.r + dr[y]][simdiki.c + dc[y]] = YOL;
+            harita[yeni.r][yeni.c] = YOL;
+            hucreCiz(simdiki.r + dr[y], simdiki.c + dc[y], RENK_YOL);
+            hucreCiz(yeni.r, yeni.c, RENK_KAZICI);
+            yiginEkle(&yigin, yeni);
+        }
+
+        uretimAdimi++;
+        fflush(stdout);
+        bekle(gecikme);
+    }
+
+    yiginYoket(&yigin);
+}
+
 int main()
 {
+    srand((unsigned)time(NULL));
     terminalHazirla();
-    baslikYaz("Canli Labirent");
+    baslikYaz("Canli Labirent  |  1/2  Yigin labirenti kaziyor...");
     haritaHazirla();
+    labirentKaz();
     bekle(1000);
     printf("\x1b[%d;1H", satirSayisi + UST_BOSLUK + 1);
     terminalBirak();
