@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <signal.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -161,6 +162,16 @@ void terminalBirak()
 {
     printf("\x1b[0m\x1b[?25h\n"); /* renkleri sifirla, imleci goster */
     fflush(stdout);
+}
+
+/* Ctrl+C ile kesilirse imleci gorunmez, renkleri bozuk birakmayalim */
+void kesmeYakala(int sinyal)
+{
+    (void)sinyal;
+    fflush(stdout);
+    printf("\x1b[0m\x1b[?25h\x1b[%d;1H\nYarida kesildi.\n", 999);
+    fflush(stdout);
+    exit(1);
 }
 
 void baslikYaz(const char *metin)
@@ -443,6 +454,7 @@ int main(int argc, char *argv[])
     srand(tohum);
 
     double basla = simdiMs();
+    signal(SIGINT, kesmeYakala);
     terminalHazirla();
     baslikYaz("Canli Labirent  |  1/2  Yigin labirenti kaziyor...");
     haritaHazirla();
