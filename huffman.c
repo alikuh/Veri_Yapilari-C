@@ -27,6 +27,15 @@
 char metin[MAKS_METIN];
 int metinUzunluk;
 
+int frekans[256];
+int renk[256]; /* her karakterin kendine ait rengi, tum bolumlerde ayni */
+unsigned char harfler[256]; /* metinde gecen farkli karakterler, cok gecenden aza */
+int harfSayisi;
+
+int palet[] = {196, 208, 226, 118, 46, 49, 51, 39, 27, 93, 165, 201, 205, 214, 190,
+               84, 87, 75, 141, 177, 219, 223, 229, 157, 123, 111, 147, 183, 217, 230};
+#define PALET_UZUNLUK (int)(sizeof(palet) / sizeof(palet[0]))
+
 /* ---------- Terminal ---------- */
 
 void terminalHazirla()
@@ -72,6 +81,83 @@ void metniAl(int argc, char *argv[])
     metinUzunluk = (int)strlen(metin);
 }
 
+/* Karakteri ekranda gorunur hale getir: bosluk -> ␣, ASCII disi -> onaltilik */
+const char *etiket(unsigned char c)
+{
+    static char tampon[8];
+    if (c == ' ')
+        return "\xE2\x90\xA3";
+    if (c >= 33 && c <= 126)
+    {
+        tampon[0] = (char)c;
+        tampon[1] = '\0';
+    }
+    else
+    {
+        sprintf(tampon, "%02X", c);
+    }
+    return tampon;
+}
+
+/* Karakteri kendi renginde kucuk bir rozet olarak yaz */
+void rozet(unsigned char c)
+{
+    printf("\x1b[48;5;%dm\x1b[38;5;16m %s \x1b[0m", renk[c], etiket(c));
+}
+
+/* ---------- 1. Frekans sayimi ---------- */
+
+void frekansSay()
+{
+    for (int i = 0; i < metinUzunluk; i++)
+        frekans[(unsigned char)metin[i]]++;
+
+    harfSayisi = 0;
+    for (int c = 0; c < 256; c++)
+        if (frekans[c] > 0)
+            harfler[harfSayisi++] = (unsigned char)c;
+
+    /* Cok gecenden aza dogru sirala (kucuk dizi, ekleme siralamasi yeter) */
+    for (int i = 1; i < harfSayisi; i++)
+    {
+        unsigned char x = harfler[i];
+        int j = i - 1;
+        while (j >= 0 && frekans[harfler[j]] < frekans[x])
+        {
+            harfler[j + 1] = harfler[j];
+            j--;
+        }
+        harfler[j + 1] = x;
+    }
+
+    for (int i = 0; i < harfSayisi; i++)
+        renk[harfler[i]] = palet[i % PALET_UZUNLUK];
+}
+
+/* Her karakter icin cubugu soldan saga buyuterek ciz */
+void histogramCiz()
+{
+    int enCok = frekans[harfler[0]];
+    for (int i = 0; i < harfSayisi; i++)
+    {
+        unsigned char c = harfler[i];
+        int boy = frekans[c] * 40 / enCok;
+        if (boy == 0)
+            boy = 1;
+
+        printf("  ");
+        rozet(c);
+        printf(" \x1b[38;5;%dm", renk[c]);
+        for (int k = 0; k < boy; k++)
+        {
+            printf("\xE2\x96\x88"); /* █ */
+            fflush(stdout);
+            bekle(6);
+        }
+        printf("\x1b[0m %d\n", frekans[c]);
+    }
+}
+
 int main(int argc, char *argv[])
 {
     terminalHazirla();
@@ -79,6 +165,10 @@ int main(int argc, char *argv[])
 
     printf("\x1b[1;97mSikistirma Makinesi\x1b[0m  -  Huffman kodlamasi\n\n");
     printf("Metin: \"%s\" (%d karakter)\n", metin, metinUzunluk);
+
+    frekansSay();
+    bolumBasligi("1. Hangi harf kac kez geciyor?");
+    histogramCiz();
 
     printf("\x1b[0m\n");
     return 0;
