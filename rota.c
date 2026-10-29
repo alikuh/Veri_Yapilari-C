@@ -466,6 +466,86 @@ void sehirleriCiz()
     }
 }
 
+/* ---------- Dijkstra ---------- */
+
+#define SONSUZ 1000000000
+#define RENK_KESIF 37
+
+int mesafe[SEHIR_SAYISI]; /* baslangictan en kisa bilinen mesafe */
+int onceki[SEHIR_SAYISI]; /* en kisa yolda bu sehre hangi sehirden gelindi */
+int kesin[SEHIR_SAYISI];  /* mesafesi artik degismeyecek mi */
+int kesinSayisi = 0, heapEklemeSayisi = 0;
+
+int mesafeRengi[] = {46, 82, 118, 154, 190, 226, 220, 214, 208, 202, 196};
+#define MESAFE_RENGI_SAYISI (int)(sizeof(mesafeRengi) / sizeof(mesafeRengi[0]))
+
+void durumYaz(const char *metin)
+{
+    imlecGit(0, haritaYuk + 1);
+    printf("\x1b[0m\x1b[2K%s", metin);
+}
+
+/* Heap'ten her seferinde en yakin, henuz kesinlesmemis sehri al; onun
+   uzerinden komsulara daha kisa yol varsa guncelle. Hedef cikinca dur. */
+int dijkstra(int baslangic, int hedef)
+{
+    for (int i = 0; i < SEHIR_SAYISI; i++)
+    {
+        mesafe[i] = SONSUZ;
+        onceki[i] = -1;
+        kesin[i] = 0;
+    }
+
+    MinHeap heap;
+    heapOlustur(&heap, 16);
+    mesafe[baslangic] = 0;
+    heapEkle(&heap, 0, baslangic);
+    heapEklemeSayisi = 1;
+
+    while (heap.boyut > 0)
+    {
+        HeapElemani e = heapCikar(&heap);
+        int u = e.sehir;
+        if (kesin[u] || e.km > mesafe[u])
+            continue; /* bayat kayit */
+        kesin[u] = 1;
+        kesinSayisi++;
+
+        int renkIndeksi = mesafe[u] * (MESAFE_RENGI_SAYISI - 1) / 2000;
+        if (renkIndeksi >= MESAFE_RENGI_SAYISI)
+            renkIndeksi = MESAFE_RENGI_SAYISI - 1;
+        sehirCiz(u, mesafeRengi[renkIndeksi], 16);
+
+        char durum[160];
+        snprintf(durum, sizeof(durum),
+                 "\x1b[2mKesinlesen\x1b[0m %d/%d   \x1b[2mKuyrukta\x1b[0m %d   \x1b[2mSon\x1b[0m %02d %s, %d km",
+                 kesinSayisi, SEHIR_SAYISI, heap.boyut, sehirler[u].plaka, sehirler[u].ad, mesafe[u]);
+        durumYaz(durum);
+
+        if (u == hedef)
+            break;
+
+        for (Kenar *k = komsular[u]; k != NULL; k = k->sonraki)
+        {
+            int v = k->hedef;
+            if (!kesin[v] && mesafe[u] + k->km < mesafe[v])
+            {
+                mesafe[v] = mesafe[u] + k->km;
+                onceki[v] = u;
+                heapEkle(&heap, mesafe[v], v);
+                heapEklemeSayisi++;
+                yolCiz(u, v, RENK_KESIF, "\xC2\xB7");
+            }
+        }
+        fflush(stdout);
+        bekle(110);
+    }
+
+    fflush(stdout);
+    heapYoket(&heap);
+    return kesin[hedef];
+}
+
 int main()
 {
     signal(SIGINT, kesmeYakala);
@@ -478,9 +558,18 @@ int main()
     haritaHazirla();
     sehirleriCiz();
     yollariCiz();
+
+    int baslangic = plakadanIndeks(48), hedef = plakadanIndeks(36);
+    sehirCiz(baslangic, 231, 16);
+    sehirCiz(hedef, 231, 16);
+    bekle(600);
+    snprintf(baslik, sizeof(baslik), "Yol Haritasi  |  Dijkstra en kisa yolu ariyor: %s -> %s",
+             sehirler[baslangic].ad, sehirler[hedef].ad);
+    baslikYaz(baslik);
+    dijkstra(baslangic, hedef);
     bekle(1000);
 
-    imlecGit(0, haritaYuk + 1);
+    imlecGit(0, haritaYuk + 2);
     grafSil();
     terminalBirak();
     return 0;
