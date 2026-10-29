@@ -321,6 +321,67 @@ void haritaHazirla()
     }
 }
 
+/* ---------- Yollar: Bresenham cizgi algoritmasi ---------- */
+
+#define RENK_YOL 240
+
+typedef struct
+{
+    int x, y;
+} Nokta;
+
+/* a ile b sehri arasindaki cizginin noktalarini doldurur (rozetlerin ustu haric) */
+int yolNoktalari(int a, int b, Nokta *noktalar)
+{
+    int x0 = sehirX[a], y0 = sehirY[a], x1 = sehirX[b], y1 = sehirY[b];
+    int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+    int dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+    int hata = dx + dy, n = 0;
+
+    while (1)
+    {
+        if (hucreSahibi[y0][x0] == 0)
+            noktalar[n++] = (Nokta){x0, y0};
+        if (x0 == x1 && y0 == y1)
+            break;
+        int h2 = 2 * hata;
+        if (h2 >= dy)
+        {
+            hata += dy;
+            x0 += sx;
+        }
+        if (h2 <= dx)
+        {
+            hata += dx;
+            y0 += sy;
+        }
+    }
+    return n;
+}
+
+void yolCiz(int a, int b, int renk, const char *isaret)
+{
+    Nokta noktalar[MAKS_GEN + MAKS_YUK];
+    int n = yolNoktalari(a, b, noktalar);
+    printf("\x1b[38;5;%dm", renk);
+    for (int i = 0; i < n; i++)
+    {
+        imlecGit(noktalar[i].x, noktalar[i].y);
+        printf("%s", isaret);
+    }
+    printf("\x1b[0m");
+}
+
+void yollariCiz()
+{
+    for (int i = 0; i < YOL_LISTESI_UZUNLUK; i++)
+    {
+        yolCiz(plakadanIndeks(yollar[i][0]), plakadanIndeks(yollar[i][1]), RENK_YOL, "\xC2\xB7"); /* · */
+        fflush(stdout);
+        bekle(15);
+    }
+}
+
 void sehirleriCiz()
 {
     for (int i = 0; i < SEHIR_SAYISI; i++)
@@ -342,6 +403,7 @@ int main()
     baslikYaz(baslik);
     haritaHazirla();
     sehirleriCiz();
+    yollariCiz();
     bekle(1000);
 
     imlecGit(0, haritaYuk + 1);
