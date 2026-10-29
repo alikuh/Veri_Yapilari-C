@@ -247,6 +247,90 @@ void baslikYaz(const char *metin)
     fflush(stdout);
 }
 
+/* ---------- Harita ---------- */
+
+#define MAKS_GEN 160
+#define MAKS_YUK 50
+#define MIN_BOYLAM 25.9
+#define MAKS_BOYLAM 44.9
+#define MIN_ENLEM 35.9
+#define MAKS_ENLEM 42.3
+
+#define RENK_SEHIR 238
+
+int haritaGen, haritaYuk;
+int sehirX[SEHIR_SAYISI], sehirY[SEHIR_SAYISI];
+int hucreSahibi[MAKS_YUK][MAKS_GEN]; /* o hucrede rozeti olan sehir + 1, yoksa 0 */
+
+void imlecGit(int x, int y)
+{
+    printf("\x1b[%d;%dH", y + UST_BOSLUK + 1, x + 2);
+}
+
+/* Her il 2 karakterlik bir plaka rozeti: arka plan rengi durumunu gosterir */
+void sehirCiz(int i, int arkaPlan, int yazi)
+{
+    imlecGit(sehirX[i], sehirY[i]);
+    printf("\x1b[48;5;%dm\x1b[38;5;%dm%02d\x1b[0m", arkaPlan, yazi, sehirler[i].plaka);
+}
+
+int cakisiyorMu(int i)
+{
+    for (int j = 0; j < i; j++)
+        if (sehirY[j] == sehirY[i] && abs(sehirX[j] - sehirX[i]) < 3)
+            return 1;
+    return 0;
+}
+
+void haritaHazirla()
+{
+    int genislik, yukseklik;
+    terminalBoyutu(&genislik, &yukseklik);
+
+    /* Turkiye dogu-bati yonunde ~4.5 kat genis; karakterler de ~2 kat uzun */
+    haritaGen = genislik - 4;
+    if (haritaGen > MAKS_GEN)
+        haritaGen = MAKS_GEN;
+    haritaYuk = haritaGen * 2 / 9;
+    if (haritaYuk > yukseklik - UST_BOSLUK - ALT_BOSLUK)
+        haritaYuk = yukseklik - UST_BOSLUK - ALT_BOSLUK;
+    if (haritaYuk > MAKS_YUK)
+        haritaYuk = MAKS_YUK;
+    if (haritaYuk < 12)
+        haritaYuk = 12;
+
+    for (int i = 0; i < SEHIR_SAYISI; i++)
+    {
+        double bx = (sehirler[i].boylam - MIN_BOYLAM) / (MAKS_BOYLAM - MIN_BOYLAM);
+        double ey = (MAKS_ENLEM - sehirler[i].enlem) / (MAKS_ENLEM - MIN_ENLEM);
+        sehirX[i] = (int)(bx * (haritaGen - 3) + 0.5);
+        int asilY = (int)(ey * (haritaYuk - 1) + 0.5);
+
+        /* Baska bir rozetle cakisirsa sirayla 1 yukari, 1 asagi, 2 yukari... dene */
+        for (int deneme = 0;; deneme++)
+        {
+            int kayma = (deneme % 2 == 0) ? -(deneme / 2) : (deneme / 2 + 1);
+            sehirY[i] = asilY + kayma;
+            if (sehirY[i] < 0 || sehirY[i] >= haritaYuk)
+                continue;
+            if (!cakisiyorMu(i))
+                break;
+        }
+        hucreSahibi[sehirY[i]][sehirX[i]] = i + 1;
+        hucreSahibi[sehirY[i]][sehirX[i] + 1] = i + 1;
+    }
+}
+
+void sehirleriCiz()
+{
+    for (int i = 0; i < SEHIR_SAYISI; i++)
+    {
+        sehirCiz(i, RENK_SEHIR, 250);
+        fflush(stdout);
+        bekle(25);
+    }
+}
+
 int main()
 {
     signal(SIGINT, kesmeYakala);
@@ -256,8 +340,11 @@ int main()
     char baslik[128];
     snprintf(baslik, sizeof(baslik), "Yol Haritasi  |  %d il, %d yol", SEHIR_SAYISI, yolSayisi);
     baslikYaz(baslik);
+    haritaHazirla();
+    sehirleriCiz();
     bekle(1000);
 
+    imlecGit(0, haritaYuk + 1);
     grafSil();
     terminalBirak();
     return 0;
