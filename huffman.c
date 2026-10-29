@@ -271,6 +271,53 @@ void histogramCiz()
     }
 }
 
+/* ---------- 2. Heap'in ekranda gosterilmesi ---------- */
+
+/* Yaprak: harfin renginde rozet. Ic dugum: gri kutu. Ikisinde de frekans yazar. */
+void dugumYaz(Dugum *d)
+{
+    if (yaprakMi(d))
+        printf("\x1b[48;5;%dm\x1b[38;5;16m %s:%d \x1b[0m", renk[d->karakter], etiket(d->karakter), d->frekans);
+    else
+        printf("\x1b[48;5;240m\x1b[97m (%d) \x1b[0m", d->frekans);
+}
+
+/* Heap dizisini sirasiyla yaz: dizi[0] her zaman en kucuk */
+void heapCiz(MinHeap *h)
+{
+    for (int i = 0; i < h->boyut; i++)
+    {
+        dugumYaz(h->dizi[i]);
+        printf(" ");
+    }
+    printf("\n");
+}
+
+MinHeap heapDoldur()
+{
+    MinHeap h;
+    heapOlustur(&h, harfSayisi);
+    int eklendi[256] = {0};
+
+    /* Harfleri metinde ilk goruldukleri sirayla ekle; kucuk olan yukari suzulur */
+    for (int i = 0; i < metinUzunluk; i++)
+    {
+        unsigned char c = (unsigned char)metin[i];
+        if (eklendi[c])
+            continue;
+        eklendi[c] = 1;
+
+        heapEkle(&h, dugumOlustur(c, frekans[c], NULL, NULL));
+        printf("  \x1b[2mekle\x1b[0m ");
+        rozet(c);
+        printf("  ->  ");
+        heapCiz(&h);
+        fflush(stdout);
+        bekle(150);
+    }
+    return h;
+}
+
 int main(int argc, char *argv[])
 {
     terminalHazirla();
@@ -282,6 +329,10 @@ int main(int argc, char *argv[])
     frekansSay();
     bolumBasligi("1. Hangi harf kac kez geciyor?");
     histogramCiz();
+
+    bolumBasligi("2. Harfler oncelik kuyruguna (min-heap) giriyor");
+    MinHeap heap = heapDoldur();
+    heapYoket(&heap);
 
     printf("\x1b[0m\n");
     return 0;
