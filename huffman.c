@@ -427,6 +427,31 @@ void kodTablosuYaz()
     }
 }
 
+/* ---------- 6. Kodlama ---------- */
+
+char bitler[MAKS_METIN * MAKS_DERINLIK];
+int bitSayisi = 0;
+
+/* Her harfin yerine kodunu yaz; bitler harfin renginde akar */
+void kodla()
+{
+    printf("  ");
+    for (int i = 0; i < metinUzunluk; i++)
+    {
+        unsigned char c = (unsigned char)metin[i];
+        printf("\x1b[38;5;%dm", renk[c]);
+        for (const char *b = kodlar[c]; *b; b++)
+        {
+            bitler[bitSayisi++] = *b;
+            putchar(*b);
+        }
+        fflush(stdout);
+        bekle(25);
+    }
+    bitler[bitSayisi] = '\0';
+    printf("\x1b[0m\n");
+}
+
 int main(int argc, char *argv[])
 {
     terminalHazirla();
@@ -452,6 +477,9 @@ int main(int argc, char *argv[])
     agacCiz(kok, "", 0);
     bolumBasligi("5. Cok gecen harfe kisa kod, az gecene uzun kod");
     kodTablosuYaz();
+
+    bolumBasligi("6. Metin bitlere donusuyor");
+    kodla();
 
     agacSil(kok);
 
