@@ -345,6 +345,42 @@ Dugum *agacKur(MinHeap *h)
     return heapCikar(h);
 }
 
+/* ---------- 4. Kod tablosu ---------- */
+
+#define MAKS_DERINLIK 64
+
+char kodlar[256][MAKS_DERINLIK];
+
+/* Kokten yapraga giden yol, o harfin kodudur: sola 0, saga 1 */
+void kodUret(Dugum *d, char *yol, int derinlik)
+{
+    if (yaprakMi(d))
+    {
+        yol[derinlik] = '\0';
+        /* Metinde tek cesit harf varsa agac tek yapraktir; yine de 1 bit gerekir */
+        strcpy(kodlar[d->karakter], derinlik > 0 ? yol : "0");
+        return;
+    }
+    yol[derinlik] = '0';
+    kodUret(d->sol, yol, derinlik + 1);
+    yol[derinlik] = '1';
+    kodUret(d->sag, yol, derinlik + 1);
+}
+
+void kodTablosuYaz()
+{
+    for (int i = 0; i < harfSayisi; i++)
+    {
+        unsigned char c = harfler[i];
+        printf("  ");
+        rozet(c);
+        printf("  %3d kez  ->  \x1b[1;38;5;%dm%-12s\x1b[0m \x1b[2m(%d bit, ASCII'de 8)\x1b[0m\n",
+               frekans[c], renk[c], kodlar[c], (int)strlen(kodlar[c]));
+        fflush(stdout);
+        bekle(80);
+    }
+}
+
 int main(int argc, char *argv[])
 {
     terminalHazirla();
@@ -363,6 +399,11 @@ int main(int argc, char *argv[])
     bolumBasligi("3. En kucuk iki dugum birlesiyor, agac buyuyor");
     Dugum *kok = agacKur(&heap);
     heapYoket(&heap);
+
+    char yol[MAKS_DERINLIK];
+    kodUret(kok, yol, 0);
+    bolumBasligi("4. Cok gecen harfe kisa kod, az gecene uzun kod");
+    kodTablosuYaz();
 
     agacSil(kok);
 
