@@ -640,7 +640,7 @@ void anahtaraCevir(const char *girdi, char *cikti, int boyut)
         {0xC4, 0xB1, 'i'}, {0xC4, 0xB0, 'i'}, {0xC5, 0x9F, 's'}, {0xC5, 0x9E, 's'},
     };
     static const char *cp1254 = "\xE7\xC7\xF6\xD6\xFC\xDC\xF0\xD0\xFD\xDD\xFE\xDE";
-    static const char *karsilik = "ccoouugggiiss";
+    static const char *karsilik = "ccoouuggiiss"; /* cp1254 dizisiyle birebir ayni sirada */
 
     const unsigned char *p = (const unsigned char *)girdi;
     int n = 0;
