@@ -4,7 +4,9 @@
  * Turkiye haritasi terminalde plaka numaralariyla cizilir. Dijkstra iki il
  * arasindaki en kisa yolu gozunun onunde arar, sonra bir arac o yoldan gider.
  * Derle:  gcc -Wall -O2 rota.c -o rota.exe   (Linux'ta sona -lm ekle)
- * Calistir: .\rota.exe
+ * Calistir: .\rota.exe                 (Mugla -> Kars)
+ *           .\rota.exe trabzon         (Mugla -> Trabzon)
+ *           .\rota.exe izmir 61        (Izmir -> Trabzon; plaka da olur)
  */
 
 #include <stdio.h>
@@ -622,8 +624,101 @@ void ozetYaz()
     fflush(stdout);
 }
 
-int main()
+/* ---------- Komut satiri: il adi ya da plaka ---------- */
+
+/* Turkce harfleri ASCII karsiligina cevirip kucuk harfe indirir.
+   Hem UTF-8 (2 bayt) hem Windows-1254 (1 bayt) girisi taniyabilir. */
+void anahtaraCevir(const char *girdi, char *cikti, int boyut)
 {
+    static const struct
+    {
+        unsigned char b1, b2;
+        char harf;
+    } utf8[] = {
+        {0xC3, 0xA7, 'c'}, {0xC3, 0x87, 'c'}, {0xC3, 0xB6, 'o'}, {0xC3, 0x96, 'o'},
+        {0xC3, 0xBC, 'u'}, {0xC3, 0x9C, 'u'}, {0xC4, 0x9F, 'g'}, {0xC4, 0x9E, 'g'},
+        {0xC4, 0xB1, 'i'}, {0xC4, 0xB0, 'i'}, {0xC5, 0x9F, 's'}, {0xC5, 0x9E, 's'},
+    };
+    static const char *cp1254 = "\xE7\xC7\xF6\xD6\xFC\xDC\xF0\xD0\xFD\xDD\xFE\xDE";
+    static const char *karsilik = "ccoouugggiiss";
+
+    const unsigned char *p = (const unsigned char *)girdi;
+    int n = 0;
+    while (*p && n < boyut - 1)
+    {
+        int bulundu = 0;
+        for (int i = 0; i < (int)(sizeof(utf8) / sizeof(utf8[0])); i++)
+        {
+            if (p[0] == utf8[i].b1 && p[1] == utf8[i].b2)
+            {
+                cikti[n++] = utf8[i].harf;
+                p += 2;
+                bulundu = 1;
+                break;
+            }
+        }
+        if (bulundu)
+            continue;
+
+        const char *yer = strchr(cp1254, *p);
+        if (*p >= 0x80 && yer != NULL)
+            cikti[n++] = karsilik[yer - cp1254];
+        else if (*p < 0x80)
+            cikti[n++] = (char)((*p >= 'A' && *p <= 'Z') ? *p + 32 : *p);
+        p++;
+    }
+    cikti[n] = '\0';
+}
+
+/* "48", "mugla", "Muğla" ya da tek anlamli bir kisaltma ("afyon") kabul eder */
+int sehirBul(const char *girdi)
+{
+    char *son;
+    long plaka = strtol(girdi, &son, 10);
+    if (*girdi != '\0' && *son == '\0')
+        return plakadanIndeks((int)plaka);
+
+    char anahtar[64];
+    anahtaraCevir(girdi, anahtar, sizeof(anahtar));
+    int uzunluk = (int)strlen(anahtar);
+    if (uzunluk == 0)
+        return -1;
+
+    int adayIndeks = -1, adaySayisi = 0;
+    for (int i = 0; i < SEHIR_SAYISI; i++)
+    {
+        if (strcmp(sehirler[i].anahtar, anahtar) == 0)
+            return i;
+        if (strncmp(sehirler[i].anahtar, anahtar, uzunluk) == 0)
+        {
+            adayIndeks = i;
+            adaySayisi++;
+        }
+    }
+    return adaySayisi == 1 ? adayIndeks : -1;
+}
+
+int main(int argc, char *argv[])
+{
+    /* rota.exe              -> Mugla'dan Kars'a
+       rota.exe trabzon      -> Mugla'dan Trabzon'a
+       rota.exe izmir 61     -> Izmir'den Trabzon'a */
+    int baslangic = plakadanIndeks(48), hedef = plakadanIndeks(36);
+    if (argc == 2)
+    {
+        hedef = sehirBul(argv[1]);
+    }
+    else if (argc >= 3)
+    {
+        baslangic = sehirBul(argv[1]);
+        hedef = sehirBul(argv[2]);
+    }
+    if (baslangic < 0 || hedef < 0)
+    {
+        printf("Il bulunamadi. Ornek: rota.exe izmir trabzon  ya da  rota.exe 35 61\n");
+        return 1;
+    }
+
     signal(SIGINT, kesmeYakala);
     terminalHazirla();
     grafKur();
@@ -635,7 +730,6 @@ int main()
     sehirleriCiz();
     yollariCiz();
 
-    int baslangic = plakadanIndeks(48), hedef = plakadanIndeks(36);
     sehirCiz(baslangic, 231, 16);
     sehirCiz(hedef, 231, 16);
     bekle(600);
