@@ -318,6 +318,33 @@ MinHeap heapDoldur()
     return h;
 }
 
+/* ---------- 3. Agacin kurulmasi ---------- */
+
+/* Heap'te tek dugum kalana kadar: en kucuk ikiyi cikar, birlestir, geri koy.
+   Kalan son dugum Huffman agacinin kokudur. */
+Dugum *agacKur(MinHeap *h)
+{
+    int adim = 1;
+    while (h->boyut > 1)
+    {
+        Dugum *a = heapCikar(h);
+        Dugum *b = heapCikar(h);
+        Dugum *birlesik = dugumOlustur(0, a->frekans + b->frekans, a, b);
+        heapEkle(h, birlesik);
+
+        printf("  \x1b[2m%2d.\x1b[0m ", adim++);
+        dugumYaz(a);
+        printf(" + ");
+        dugumYaz(b);
+        printf(" = ");
+        dugumYaz(birlesik);
+        printf("\n");
+        fflush(stdout);
+        bekle(220);
+    }
+    return heapCikar(h);
+}
+
 int main(int argc, char *argv[])
 {
     terminalHazirla();
@@ -332,7 +359,12 @@ int main(int argc, char *argv[])
 
     bolumBasligi("2. Harfler oncelik kuyruguna (min-heap) giriyor");
     MinHeap heap = heapDoldur();
+
+    bolumBasligi("3. En kucuk iki dugum birlesiyor, agac buyuyor");
+    Dugum *kok = agacKur(&heap);
     heapYoket(&heap);
+
+    agacSil(kok);
 
     printf("\x1b[0m\n");
     return 0;
