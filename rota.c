@@ -30,16 +30,12 @@
 
 /* ---------- Sehirler ---------- */
 
-struct Kenar; /* komsuluk listesi elemani, asagida tanimli */
-
 typedef struct
 {
     const char *ad;      /* ekranda gorunen ad */
     const char *anahtar; /* aramada kullanilan, Turkce karaktersiz ad */
     int plaka;
     double enlem, boylam;
-    int x, y; /* haritadaki yeri, sonradan hesaplanir */
-    struct Kenar *komsular;
 } Sehir;
 
 /* Koordinatlar il merkezlerinin yaklasik degerleridir */
@@ -112,6 +108,86 @@ int plakadanIndeks(int plaka)
     return -1;
 }
 
+/* ---------- Graf: komsuluk listesi (her sehrin bagli listesi) ---------- */
+
+typedef struct Kenar
+{
+    int hedef; /* komsu sehrin indeksi */
+    int km;
+    struct Kenar *sonraki;
+} Kenar;
+
+Kenar *komsular[SEHIR_SAYISI]; /* her sehrin komsu listesinin basi */
+int yolSayisi = 0;
+
+/* Iki il arasindaki baslica karayolu baglantilari (plaka ciftleri) */
+int yollar[][2] = {
+    {22, 59}, {22, 17}, {59, 17}, {59, 34}, {34, 41}, {41, 54}, {41, 16}, {17, 10}, {16, 10},
+    {16, 26}, {16, 43}, {54, 14}, {54, 26}, {14, 6}, {14, 67}, {67, 37}, {37, 57}, {37, 19},
+    {37, 6}, {57, 55}, {55, 19}, {55, 60}, {55, 52}, {52, 61}, {61, 53}, {53, 25}, {61, 25},
+    {10, 45}, {10, 35}, {45, 35}, {35, 9}, {45, 64}, {9, 48}, {9, 20}, {48, 20}, {48, 7},
+    {20, 64}, {20, 15}, {64, 3}, {43, 3}, {43, 26}, {26, 6}, {26, 3}, {3, 32}, {32, 15},
+    {15, 7}, {32, 7}, {3, 42}, {7, 33}, {42, 70}, {42, 68}, {42, 6}, {70, 33}, {68, 50},
+    {68, 6}, {68, 51}, {51, 33}, {51, 50}, {51, 1}, {50, 38}, {33, 1}, {1, 31}, {1, 46},
+    {1, 27}, {1, 38}, {31, 27}, {27, 46}, {27, 63}, {46, 44}, {46, 38}, {38, 66}, {38, 58},
+    {38, 44}, {66, 71}, {66, 58}, {71, 6}, {71, 19}, {66, 19}, {19, 60}, {60, 58}, {58, 24},
+    {58, 44}, {44, 23}, {44, 63}, {23, 21}, {21, 63}, {21, 47}, {47, 63}, {21, 72}, {72, 13},
+    {47, 72}, {13, 65}, {23, 24}, {24, 25}, {25, 4}, {25, 36}, {4, 65}, {4, 36},
+};
+#define YOL_LISTESI_UZUNLUK (int)(sizeof(yollar) / sizeof(yollar[0]))
+
+#define PI 3.14159265358979323846
+
+/* Iki koordinat arasi kus ucusu mesafe (haversine formulu), km */
+double kusUcusu(Sehir *a, Sehir *b)
+{
+    double r = 6371.0, k = PI / 180.0;
+    double dEnlem = (b->enlem - a->enlem) * k;
+    double dBoylam = (b->boylam - a->boylam) * k;
+    double h = sin(dEnlem / 2) * sin(dEnlem / 2) +
+               cos(a->enlem * k) * cos(b->enlem * k) * sin(dBoylam / 2) * sin(dBoylam / 2);
+    return 2 * r * asin(sqrt(h));
+}
+
+/* Yeni kenari listenin basina ekle: O(1) */
+void kenarEkle(int kaynak, int hedef, int km)
+{
+    Kenar *k = malloc(sizeof(Kenar));
+    k->hedef = hedef;
+    k->km = km;
+    k->sonraki = komsular[kaynak];
+    komsular[kaynak] = k;
+}
+
+/* Karayolu kus ucusundan uzundur; 1.2 kati kabaca gercege yakin bir tahmin verir */
+void grafKur()
+{
+    for (int i = 0; i < YOL_LISTESI_UZUNLUK; i++)
+    {
+        int a = plakadanIndeks(yollar[i][0]);
+        int b = plakadanIndeks(yollar[i][1]);
+        int km = (int)(kusUcusu(&sehirler[a], &sehirler[b]) * 1.2 + 0.5);
+        kenarEkle(a, b, km);
+        kenarEkle(b, a, km);
+        yolSayisi++;
+    }
+}
+
+void grafSil()
+{
+    for (int i = 0; i < SEHIR_SAYISI; i++)
+    {
+        Kenar *k = komsular[i];
+        while (k != NULL)
+        {
+            Kenar *sonraki = k->sonraki;
+            free(k);
+            k = sonraki;
+        }
+        komsular[i] = NULL;
+    }
+}
+
 /* ---------- Terminal ---------- */
 
 void terminalHazirla()
@@ -175,8 +251,14 @@ int main()
 {
     signal(SIGINT, kesmeYakala);
     terminalHazirla();
-    baslikYaz("Yol Haritasi");
+    grafKur();
+
+    char baslik[128];
+    snprintf(baslik, sizeof(baslik), "Yol Haritasi  |  %d il, %d yol", SEHIR_SAYISI, yolSayisi);
+    baslikYaz(baslik);
     bekle(1000);
+
+    grafSil();
     terminalBirak();
     return 0;
 }
