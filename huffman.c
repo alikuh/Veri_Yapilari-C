@@ -381,7 +381,8 @@ void agacCiz(Dugum *d, const char *onek, int yon)
 
     if (d->sag != NULL)
     {
-        snprintf(yeniOnek, sizeof(yeniOnek), "%s%s", onek, yon == 2 ? DIKEY : BOS);
+        /* Kokun cocuklari kokle ayni sutundan baslar ki dikey cizgi koke degsin */
+        snprintf(yeniOnek, sizeof(yeniOnek), "%s%s", onek, yon == 0 ? "" : yon == 2 ? DIKEY : BOS);
         agacCiz(d->sag, yeniOnek, 1);
     }
 
@@ -407,7 +408,7 @@ void agacCiz(Dugum *d, const char *onek, int yon)
 
     if (d->sol != NULL)
     {
-        snprintf(yeniOnek, sizeof(yeniOnek), "%s%s", onek, yon == 1 ? DIKEY : BOS);
+        snprintf(yeniOnek, sizeof(yeniOnek), "%s%s", onek, yon == 0 ? "" : yon == 1 ? DIKEY : BOS);
         agacCiz(d->sol, yeniOnek, 2);
     }
 }
