@@ -705,6 +705,9 @@ int main(int argc, char *argv[])
     /* rota.exe              -> Mugla'dan Kars'a
        rota.exe trabzon      -> Mugla'dan Trabzon'a
        rota.exe izmir 61     -> Izmir'den Trabzon'a */
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8); /* hata mesajlarindaki il adlari da duzgun gorunsun */
+#endif
     int baslangic = plakadanIndeks(48), hedef = plakadanIndeks(36);
     if (argc == 2)
     {
@@ -721,7 +724,15 @@ int main(int argc, char *argv[])
         printf("Il bulunamadi: \"%s\"\n", bulunamayan);
         printf("Ornek: rota.exe izmir trabzon  ya da  rota.exe 35 61\n\nHaritadaki iller:\n");
         for (int i = 0; i < SEHIR_SAYISI; i++)
-            printf("  %02d %-15s%s", sehirler[i].plaka, sehirler[i].ad, (i % 4 == 3) ? "\n" : "");
+        {
+            /* %-15s bayt sayar; UTF-8 Turkce harfler 2 bayt oldugu icin elle hizala */
+            int gorunen = 0;
+            for (const unsigned char *p = (const unsigned char *)sehirler[i].ad; *p; p++)
+                if ((*p & 0xC0) != 0x80)
+                    gorunen++;
+            printf("  %02d %s%*s%s", sehirler[i].plaka, sehirler[i].ad, 15 - gorunen, "",
+                   (i % 4 == 3) ? "\n" : "");
+        }
         printf("\n");
         return 1;
     }
