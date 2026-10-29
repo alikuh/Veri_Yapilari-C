@@ -589,6 +589,39 @@ void araciYurut()
     }
 }
 
+/* ---------- Ozet paneli ---------- */
+
+int kenarUzunlugu(int a, int b)
+{
+    for (Kenar *k = komsular[a]; k != NULL; k = k->sonraki)
+        if (k->hedef == b)
+            return k->km;
+    return 0;
+}
+
+void ozetYaz()
+{
+    durumYaz("");
+    imlecGit(0, haritaYuk + 1);
+
+    /* Rota: her ilin rozeti ve aradaki etap uzunlugu */
+    for (int i = 0; i < rotaUzunluk; i++)
+    {
+        int s = rota[i];
+        if (i > 0)
+            printf(" \x1b[2m-%d-\x1b[0m ", kenarUzunlugu(rota[i - 1], s));
+        printf("\x1b[48;5;%dm\x1b[38;5;16m%02d\x1b[0m %s", RENK_ROTA, sehirler[s].plaka, sehirler[s].ad);
+    }
+    printf("\n\n");
+
+    printf("  \x1b[1;97mToplam: ~%d km\x1b[0m, %d il, %d etap\n",
+           mesafe[rota[rotaUzunluk - 1]], rotaUzunluk, rotaUzunluk - 1);
+    printf("  \x1b[2mDijkstra %d ili kesinlestirdi, heap'e %d kez ekleme yapti. "
+           "Mesafeler kus ucusu x 1.2 tahminidir.\x1b[0m\n",
+           kesinSayisi, heapEklemeSayisi);
+    fflush(stdout);
+}
+
 int main()
 {
     signal(SIGINT, kesmeYakala);
@@ -617,10 +650,12 @@ int main()
         baslikYaz(baslik);
         rotaCikar(hedef);
         araciYurut();
+        snprintf(baslik, sizeof(baslik), "Yol Haritasi  |  Varildi: %s -> %s",
+                 sehirler[baslangic].ad, sehirler[hedef].ad);
+        baslikYaz(baslik);
+        ozetYaz();
     }
-    bekle(1000);
 
-    imlecGit(0, haritaYuk + 2);
     grafSil();
     terminalBirak();
     return 0;
