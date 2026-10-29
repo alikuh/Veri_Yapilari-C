@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -488,6 +489,45 @@ int kodCoz(Dugum *kok)
     return ayni;
 }
 
+/* ---------- 8. Sonuc ---------- */
+
+void cubuk(int uzunluk, int renkKodu)
+{
+    printf("\x1b[38;5;%dm", renkKodu);
+    for (int i = 0; i < uzunluk; i++)
+    {
+        printf("\xE2\x96\x88");
+        fflush(stdout);
+        bekle(12);
+    }
+    printf("\x1b[0m");
+}
+
+void sonucYaz()
+{
+    int ascii = metinUzunluk * 8;
+    double ortalama = (double)bitSayisi / metinUzunluk;
+
+    /* Entropi: bu frekanslarla harf basina ulasilabilecek en az bit (Shannon) */
+    double entropi = 0;
+    for (int i = 0; i < harfSayisi; i++)
+    {
+        double p = (double)frekans[harfler[i]] / metinUzunluk;
+        entropi -= p * log2(p);
+    }
+
+    printf("  ASCII   %5d bit  ", ascii);
+    cubuk(50, 245);
+    printf("\n  Huffman %5d bit  ", bitSayisi);
+    cubuk((bitSayisi * 50 + ascii - 1) / ascii, 46);
+    printf("\n\n");
+
+    printf("  \x1b[1;97mMetin %%%d kuculdu.\x1b[0m\n", 100 - 100 * bitSayisi / ascii);
+    printf("  Harf basina ortalama %.2f bit (ASCII'de 8)\n", ortalama);
+    printf("  \x1b[2mTeorik sinir (entropi): %.2f bit. Huffman bu sinira %.2f bit kadar yaklasti.\x1b[0m\n",
+           entropi, ortalama - entropi);
+}
+
 int main(int argc, char *argv[])
 {
     terminalHazirla();
@@ -519,6 +559,9 @@ int main(int argc, char *argv[])
 
     bolumBasligi("7. Bitler agacta yuruyerek geri aciliyor");
     kodCoz(kok);
+
+    bolumBasligi("8. Sonuc");
+    sonucYaz();
 
     agacSil(kok);
 
