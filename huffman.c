@@ -532,6 +532,11 @@ int main(int argc, char *argv[])
 {
     terminalHazirla();
     metniAl(argc, argv);
+    if (metinUzunluk == 0)
+    {
+        printf("Sikistirilacak bir sey yok: metin bos.\n");
+        return 1;
+    }
 
     printf("\x1b[1;97mSikistirma Makinesi\x1b[0m  -  Huffman kodlamasi\n\n");
     printf("Metin: \"%s\" (%d karakter)\n", metin, metinUzunluk);
