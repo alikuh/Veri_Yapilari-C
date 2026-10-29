@@ -546,6 +546,49 @@ int dijkstra(int baslangic, int hedef)
     return kesin[hedef];
 }
 
+/* ---------- Rota: onceki[] zincirini yiginla ters cevir, araci yurut ---------- */
+
+#define RENK_ROTA 51
+
+int rota[SEHIR_SAYISI]; /* baslangictan hedefe sehirler */
+int rotaUzunluk = 0;
+
+/* onceki[] hedeften geriye dogru gider. Hepsini yigina atip geri cekince
+   sira baslangictan hedefe olur. */
+void rotaCikar(int hedef)
+{
+    int yigin[SEHIR_SAYISI], tepe = 0;
+    for (int s = hedef; s != -1; s = onceki[s])
+        yigin[tepe++] = s; /* push */
+
+    rotaUzunluk = 0;
+    while (tepe > 0)
+        rota[rotaUzunluk++] = yigin[--tepe]; /* pop */
+}
+
+void araciYurut()
+{
+    for (int i = 0; i + 1 < rotaUzunluk; i++)
+    {
+        int a = rota[i], b = rota[i + 1];
+        Nokta noktalar[MAKS_GEN + MAKS_YUK];
+        int n = yolNoktalari(a, b, noktalar);
+
+        sehirCiz(a, RENK_ROTA, 16);
+        for (int k = 0; k < n; k++)
+        {
+            imlecGit(noktalar[k].x, noktalar[k].y);
+            printf("\x1b[1;38;5;226m\xE2\x97\x8F\x1b[0m"); /* ● arac */
+            fflush(stdout);
+            bekle(28);
+            imlecGit(noktalar[k].x, noktalar[k].y);
+            printf("\x1b[1;38;5;%dm\xE2\x80\xA2\x1b[0m", RENK_ROTA); /* • iz */
+        }
+        sehirCiz(b, RENK_ROTA, 16);
+        fflush(stdout);
+    }
+}
+
 int main()
 {
     signal(SIGINT, kesmeYakala);
@@ -566,7 +609,15 @@ int main()
     snprintf(baslik, sizeof(baslik), "Yol Haritasi  |  Dijkstra en kisa yolu ariyor: %s -> %s",
              sehirler[baslangic].ad, sehirler[hedef].ad);
     baslikYaz(baslik);
-    dijkstra(baslangic, hedef);
+    if (dijkstra(baslangic, hedef))
+    {
+        bekle(500);
+        snprintf(baslik, sizeof(baslik), "Yol Haritasi  |  Yola cikiliyor: %s -> %s, %d km",
+                 sehirler[baslangic].ad, sehirler[hedef].ad, mesafe[hedef]);
+        baslikYaz(baslik);
+        rotaCikar(hedef);
+        araciYurut();
+    }
     bekle(1000);
 
     imlecGit(0, haritaYuk + 2);
