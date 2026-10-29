@@ -64,6 +64,81 @@ int yaprakMi(Dugum *d)
     return d->sol == NULL && d->sag == NULL;
 }
 
+/* ---------- Min-heap (oncelik kuyrugu) ----------
+ * Tam ikili agac bir dizide tutulur:
+ *   i. elemanin ebeveyni (i-1)/2, cocuklari 2i+1 ve 2i+2.
+ * En kucuk frekansli dugum hep dizi[0]'dadir.
+ */
+
+typedef struct
+{
+    Dugum **dizi;
+    int boyut;
+    int kapasite;
+} MinHeap;
+
+void heapOlustur(MinHeap *h, int kapasite)
+{
+    h->dizi = malloc(kapasite * sizeof(Dugum *));
+    h->boyut = 0;
+    h->kapasite = kapasite;
+}
+
+int dahaKucukMu(Dugum *a, Dugum *b)
+{
+    if (a->frekans != b->frekans)
+        return a->frekans < b->frekans;
+    return a->sira < b->sira;
+}
+
+void yerDegistir(MinHeap *h, int i, int j)
+{
+    Dugum *gecici = h->dizi[i];
+    h->dizi[i] = h->dizi[j];
+    h->dizi[j] = gecici;
+}
+
+void heapEkle(MinHeap *h, Dugum *d)
+{
+    int i = h->boyut++;
+    h->dizi[i] = d;
+    /* Yukari suz: ebeveyninden kucuk oldugu surece yer degistir */
+    while (i > 0 && dahaKucukMu(h->dizi[i], h->dizi[(i - 1) / 2]))
+    {
+        yerDegistir(h, i, (i - 1) / 2);
+        i = (i - 1) / 2;
+    }
+}
+
+Dugum *heapCikar(MinHeap *h)
+{
+    Dugum *kok = h->dizi[0];
+    h->dizi[0] = h->dizi[--h->boyut];
+
+    /* Asagi suz: en kucuk cocugundan buyuk oldugu surece yer degistir */
+    int i = 0;
+    while (1)
+    {
+        int sol = 2 * i + 1, sag = 2 * i + 2, enKucuk = i;
+        if (sol < h->boyut && dahaKucukMu(h->dizi[sol], h->dizi[enKucuk]))
+            enKucuk = sol;
+        if (sag < h->boyut && dahaKucukMu(h->dizi[sag], h->dizi[enKucuk]))
+            enKucuk = sag;
+        if (enKucuk == i)
+            break;
+        yerDegistir(h, i, enKucuk);
+        i = enKucuk;
+    }
+    return kok;
+}
+
+void heapYoket(MinHeap *h)
+{
+    free(h->dizi);
+    h->dizi = NULL;
+    h->boyut = h->kapasite = 0;
+}
+
 /* Postorder: once cocuklari, sonra kendisini serbest birak */
 void agacSil(Dugum *d)
 {
