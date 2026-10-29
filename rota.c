@@ -247,6 +247,80 @@ void baslikYaz(const char *metin)
     fflush(stdout);
 }
 
+/* ---------- Min-heap (oncelik kuyrugu) ----------
+ * Elemanlar (mesafe, sehir) ciftleri. Bir sehrin mesafesi kisalinca eskisini
+ * silmek yerine yenisini ekleriz; eskisi cikinca "bayat" diye atlanir
+ * (lazy deletion). Boylece heap'te arama yapmaya gerek kalmaz.
+ */
+
+typedef struct
+{
+    int km;
+    int sehir;
+} HeapElemani;
+
+typedef struct
+{
+    HeapElemani *dizi;
+    int boyut;
+    int kapasite;
+} MinHeap;
+
+void heapOlustur(MinHeap *h, int kapasite)
+{
+    h->dizi = malloc(kapasite * sizeof(HeapElemani));
+    h->boyut = 0;
+    h->kapasite = kapasite;
+}
+
+void heapEkle(MinHeap *h, int km, int sehir)
+{
+    if (h->boyut == h->kapasite)
+    {
+        h->kapasite *= 2;
+        h->dizi = realloc(h->dizi, h->kapasite * sizeof(HeapElemani));
+    }
+    int i = h->boyut++;
+    h->dizi[i] = (HeapElemani){km, sehir};
+    while (i > 0 && h->dizi[i].km < h->dizi[(i - 1) / 2].km)
+    {
+        HeapElemani gecici = h->dizi[i];
+        h->dizi[i] = h->dizi[(i - 1) / 2];
+        h->dizi[(i - 1) / 2] = gecici;
+        i = (i - 1) / 2;
+    }
+}
+
+HeapElemani heapCikar(MinHeap *h)
+{
+    HeapElemani kok = h->dizi[0];
+    h->dizi[0] = h->dizi[--h->boyut];
+
+    int i = 0;
+    while (1)
+    {
+        int sol = 2 * i + 1, sag = 2 * i + 2, enKucuk = i;
+        if (sol < h->boyut && h->dizi[sol].km < h->dizi[enKucuk].km)
+            enKucuk = sol;
+        if (sag < h->boyut && h->dizi[sag].km < h->dizi[enKucuk].km)
+            enKucuk = sag;
+        if (enKucuk == i)
+            break;
+        HeapElemani gecici = h->dizi[i];
+        h->dizi[i] = h->dizi[enKucuk];
+        h->dizi[enKucuk] = gecici;
+        i = enKucuk;
+    }
+    return kok;
+}
+
+void heapYoket(MinHeap *h)
+{
+    free(h->dizi);
+    h->dizi = NULL;
+    h->boyut = h->kapasite = 0;
+}
+
 /* ---------- Harita ---------- */
 
 #define MAKS_GEN 160
