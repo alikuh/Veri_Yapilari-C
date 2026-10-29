@@ -36,6 +36,44 @@ int palet[] = {196, 208, 226, 118, 46, 49, 51, 39, 27, 93, 165, 201, 205, 214, 1
                84, 87, 75, 141, 177, 219, 223, 229, 157, 123, 111, 147, 183, 217, 230};
 #define PALET_UZUNLUK (int)(sizeof(palet) / sizeof(palet[0]))
 
+/* ---------- Huffman agaci dugumu ---------- */
+
+typedef struct Dugum
+{
+    unsigned char karakter; /* sadece yapraklarda anlamli */
+    int frekans;
+    int sira; /* esit frekansta hep ayni agac cikmasi icin olusturulma sirasi */
+    struct Dugum *sol, *sag;
+} Dugum;
+
+int dugumSayaci = 0;
+
+Dugum *dugumOlustur(unsigned char karakter, int frekans, Dugum *sol, Dugum *sag)
+{
+    Dugum *d = malloc(sizeof(Dugum));
+    d->karakter = karakter;
+    d->frekans = frekans;
+    d->sira = dugumSayaci++;
+    d->sol = sol;
+    d->sag = sag;
+    return d;
+}
+
+int yaprakMi(Dugum *d)
+{
+    return d->sol == NULL && d->sag == NULL;
+}
+
+/* Postorder: once cocuklari, sonra kendisini serbest birak */
+void agacSil(Dugum *d)
+{
+    if (d == NULL)
+        return;
+    agacSil(d->sol);
+    agacSil(d->sag);
+    free(d);
+}
+
 /* ---------- Terminal ---------- */
 
 void terminalHazirla()
