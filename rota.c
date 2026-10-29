@@ -367,6 +367,8 @@ void haritaHazirla()
     haritaGen = genislik - 4;
     if (haritaGen > MAKS_GEN)
         haritaGen = MAKS_GEN;
+    if (haritaGen < 60)
+        haritaGen = 60; /* daha darinda iller ust uste biner */
     haritaYuk = haritaGen * 2 / 9;
     if (haritaYuk > yukseklik - UST_BOSLUK - ALT_BOSLUK)
         haritaYuk = yukseklik - UST_BOSLUK - ALT_BOSLUK;
@@ -715,8 +717,18 @@ int main(int argc, char *argv[])
     }
     if (baslangic < 0 || hedef < 0)
     {
-        printf("Il bulunamadi. Ornek: rota.exe izmir trabzon  ya da  rota.exe 35 61\n");
+        const char *bulunamayan = (baslangic < 0 || argc == 2) ? argv[1] : argv[2];
+        printf("Il bulunamadi: \"%s\"\n", bulunamayan);
+        printf("Ornek: rota.exe izmir trabzon  ya da  rota.exe 35 61\n\nHaritadaki iller:\n");
+        for (int i = 0; i < SEHIR_SAYISI; i++)
+            printf("  %02d %-15s%s", sehirler[i].plaka, sehirler[i].ad, (i % 4 == 3) ? "\n" : "");
+        printf("\n");
         return 1;
+    }
+    if (baslangic == hedef)
+    {
+        printf("Baslangic ve hedef ayni il (%s), yola cikmaya gerek yok :)\n", sehirler[baslangic].ad);
+        return 0;
     }
 
     signal(SIGINT, kesmeYakala);
