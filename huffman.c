@@ -367,6 +367,51 @@ void kodUret(Dugum *d, char *yol, int derinlik)
     kodUret(d->sag, yol, derinlik + 1);
 }
 
+/* ---------- 5. Agacin cizimi (90 derece yatik: kok solda, sag cocuk ustte) ----------
+ * yon: 0 = kok, 1 = sag cocuk (ustte cizilir), 2 = sol cocuk (altta cizilir)
+ * onek, ustteki dallardan asagi inen dikey cizgileri tasir.
+ */
+
+#define DIKEY "\xE2\x94\x82    " /* "│    " */
+#define BOS "     "
+
+void agacCiz(Dugum *d, const char *onek, int yon)
+{
+    char yeniOnek[512];
+
+    if (d->sag != NULL)
+    {
+        snprintf(yeniOnek, sizeof(yeniOnek), "%s%s", onek, yon == 2 ? DIKEY : BOS);
+        agacCiz(d->sag, yeniOnek, 1);
+    }
+
+    printf("  \x1b[2m%s", onek);
+    if (yon == 1)
+        printf("\xE2\x94\x8C\xE2\x94\x80\x1b[0;1m1\x1b[0;2m\xE2\x94\x80 "); /* ┌─1─ */
+    else if (yon == 2)
+        printf("\xE2\x94\x94\xE2\x94\x80\x1b[0;1m0\x1b[0;2m\xE2\x94\x80 "); /* └─0─ */
+    printf("\x1b[0m");
+
+    if (yaprakMi(d))
+    {
+        rozet(d->karakter);
+        printf(" \x1b[38;5;%dm%s\x1b[0m", renk[d->karakter], kodlar[d->karakter]);
+    }
+    else
+    {
+        printf("\x1b[48;5;240m\x1b[97m %d \x1b[0m", d->frekans);
+    }
+    printf("\n");
+    fflush(stdout);
+    bekle(45);
+
+    if (d->sol != NULL)
+    {
+        snprintf(yeniOnek, sizeof(yeniOnek), "%s%s", onek, yon == 1 ? DIKEY : BOS);
+        agacCiz(d->sol, yeniOnek, 2);
+    }
+}
+
 void kodTablosuYaz()
 {
     for (int i = 0; i < harfSayisi; i++)
@@ -402,7 +447,9 @@ int main(int argc, char *argv[])
 
     char yol[MAKS_DERINLIK];
     kodUret(kok, yol, 0);
-    bolumBasligi("4. Cok gecen harfe kisa kod, az gecene uzun kod");
+    bolumBasligi("4. Huffman agaci (kokten yapraga giden yol = harfin kodu)");
+    agacCiz(kok, "", 0);
+    bolumBasligi("5. Cok gecen harfe kisa kod, az gecene uzun kod");
     kodTablosuYaz();
 
     agacSil(kok);
