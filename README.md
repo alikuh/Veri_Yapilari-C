@@ -46,3 +46,27 @@ gcc -Wall -O2 huffman.c -o huffman.exe      # Linux'ta sona -lm ekle
 | Min-heap (dizide tam ikili ağaç) | Her adımda en az geçen iki düğümü bulmak |
 | İkili ağaç | Huffman ağacı; özyinelemeli DFS ile kod üretimi, postorder ile silme |
 | Dizi / sayaç tablosu | Frekanslar, kod tablosu |
+
+## rota.c – Yol Haritası 🗺️
+
+Türkiye haritası terminalde plaka numaralarıyla çizilir. Dijkstra iki il arasındaki en kısa yolu canlı olarak arar, sonra bir araç o yoldan gider:
+
+1. 57 il, enlem ve boylamlarına göre ekrana yerleşir. 98 karayolu bağlantısı Bresenham çizgileriyle çizilir.
+2. **Dijkstra** her adımda **min-heap'ten** en yakın ili alır. Kesinleşen iller mesafeye göre yeşilden kırmızıya boyanır, kısalan yollar parlar.
+3. `onceki[]` zinciri **yığınla** ters çevrilir. Bulunan rotada sarı bir araç ilerler.
+4. Alt panelde etap etap rota, toplam km ve algoritma istatistikleri gösterilir.
+
+```
+gcc -Wall -O2 rota.c -o rota.exe       # Linux'ta sona -lm ekle
+.\rota.exe                             # Muğla -> Kars
+.\rota.exe trabzon                     # Muğla -> Trabzon
+.\rota.exe izmir 61                    # İzmir -> Trabzon (plaka, ad ya da kısaltma: "afyon")
+```
+
+> Mesafeler gerçek karayolu verisi değildir. Kuş uçuşu mesafenin 1,2 katı olarak tahmin edilir.
+
+| Veri yapısı | Nerede |
+|---|---|
+| Graf (bağlı liste ile komşuluk listesi) | İller ve aralarındaki yollar |
+| Min-heap (lazy deletion) | Dijkstra'da sıradaki en yakın il |
+| Yığın | Rotanın ters çevrilmesi |
