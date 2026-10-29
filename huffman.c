@@ -452,6 +452,42 @@ void kodla()
     printf("\x1b[0m\n");
 }
 
+/* ---------- 7. Kod cozme ---------- */
+
+/* Kokten basla; 0 gelirse sola, 1 gelirse saga in. Yapraga varinca harfi yaz,
+   koke geri don. Hicbir kod digerinin basi olmadigi icin ayirac gerekmez. */
+int kodCoz(Dugum *kok)
+{
+    char cozulen[MAKS_METIN];
+    int n = 0;
+    Dugum *d = kok;
+
+    printf("  ");
+    for (int i = 0; i < bitSayisi; i++)
+    {
+        if (!yaprakMi(d))
+            d = (bitler[i] == '0') ? d->sol : d->sag;
+        if (yaprakMi(d))
+        {
+            unsigned char c = d->karakter;
+            cozulen[n++] = (char)c;
+            printf("\x1b[1;38;5;%dm%s\x1b[0m", renk[c], c == ' ' ? " " : etiket(c));
+            fflush(stdout);
+            bekle(35);
+            d = kok;
+        }
+    }
+    cozulen[n] = '\0';
+    printf("\n\n");
+
+    int ayni = (n == metinUzunluk && memcmp(cozulen, metin, n) == 0);
+    if (ayni)
+        printf("  \x1b[1;92m\xE2\x9C\x93 Orijinal metinle birebir ayni, tek bit bile kaybolmadi.\x1b[0m\n");
+    else
+        printf("  \x1b[1;91m\xE2\x9C\x97 Bir seyler ters gitti, metin farkli!\x1b[0m\n");
+    return ayni;
+}
+
 int main(int argc, char *argv[])
 {
     terminalHazirla();
@@ -480,6 +516,9 @@ int main(int argc, char *argv[])
 
     bolumBasligi("6. Metin bitlere donusuyor");
     kodla();
+
+    bolumBasligi("7. Bitler agacta yuruyerek geri aciliyor");
+    kodCoz(kok);
 
     agacSil(kok);
 
