@@ -371,6 +371,128 @@ void kirintilariTemizle()
     odalariBoya();
 }
 
+/* ---------- Kruskal: odalari en kisa tunellerle bagla ---------- */
+
+typedef struct
+{
+    int a, b;
+    int uzunluk;
+} TunelAdayi;
+
+int tunelSayisi = 0, tunelHucresi = 0;
+
+/* Her odanin agirlik merkezine en yakin zemin hucresi (merkez duvara denk gelebilir) */
+void capalariBul()
+{
+    long enIyi[MAKS_ODA];
+    for (int i = 0; i < odaSayisi; i++)
+        enIyi[i] = -1;
+
+    for (int y = 0; y < yukseklik; y++)
+        for (int x = 0; x < genislik; x++)
+        {
+            int oda = hucreOdasi[y][x];
+            if (oda < 0)
+                continue;
+            long dy = y - odalar[oda].toplamY / odalar[oda].boyut;
+            long dx = x - odalar[oda].toplamX / odalar[oda].boyut;
+            long d = dy * dy + dx * dx;
+            if (enIyi[oda] < 0 || d < enIyi[oda])
+            {
+                enIyi[oda] = d;
+                odalar[oda].capaY = y;
+                odalar[oda].capaX = x;
+            }
+        }
+}
+
+int tunelKarsilastir(const void *p, const void *q)
+{
+    return ((const TunelAdayi *)p)->uzunluk - ((const TunelAdayi *)q)->uzunluk;
+}
+
+/* Her odayi, ait oldugu kumenin rengine boya: birlesen odalar ayni renge doner */
+void kumeleriBoya(AyrikKume *kume)
+{
+    for (int y = 0; y < yukseklik; y++)
+        for (int x = 0; x < genislik; x++)
+        {
+            if (hucreOdasi[y][x] < 0)
+                continue;
+            int r, g, b;
+            odaRengi(kumeBul(kume, hucreOdasi[y][x]), &r, &g, &b);
+            hucreBoya(y, x, r, g, b);
+        }
+    fflush(stdout);
+}
+
+/* Bir hucreyi tunel olarak ac. Yol uzerinde baska oda varsa o da kumeye katilir. */
+void tunelAdimi(AyrikKume *kume, int oda, int y, int x)
+{
+    if (harita[y][x] == DUVAR)
+    {
+        harita[y][x] = ZEMIN;
+        hucreOdasi[y][x] = oda;
+        tunelHucresi++;
+        hucreBoya(y, x, 255, 255, 255);
+        fflush(stdout);
+        bekle(18);
+    }
+    else if (hucreOdasi[y][x] >= 0)
+    {
+        kumeBirlestir(kume, oda, hucreOdasi[y][x]);
+    }
+}
+
+/* Once yatay, sonra dikey giden L seklinde tunel */
+void tunelKaz(AyrikKume *kume, int a, int b)
+{
+    int y = odalar[a].capaY, x = odalar[a].capaX;
+    int hedefY = odalar[b].capaY, hedefX = odalar[b].capaX;
+
+    while (x != hedefX)
+    {
+        x += (hedefX > x) ? 1 : -1;
+        tunelAdimi(kume, a, y, x);
+    }
+    while (y != hedefY)
+    {
+        y += (hedefY > y) ? 1 : -1;
+        tunelAdimi(kume, a, y, x);
+    }
+}
+
+void odalariBagla()
+{
+    capalariBul();
+
+    int adaySayisi = odaSayisi * (odaSayisi - 1) / 2, n = 0;
+    TunelAdayi *adaylar = malloc((adaySayisi + 1) * sizeof(TunelAdayi));
+    for (int a = 0; a < odaSayisi; a++)
+        for (int b = a + 1; b < odaSayisi; b++)
+        {
+            int uzunluk = abs(odalar[a].capaY - odalar[b].capaY) + abs(odalar[a].capaX - odalar[b].capaX);
+            adaylar[n++] = (TunelAdayi){a, b, uzunluk};
+        }
+    qsort(adaylar, n, sizeof(TunelAdayi), tunelKarsilastir);
+
+    AyrikKume kume;
+    kumeOlustur(&kume, odaSayisi > 0 ? odaSayisi : 1);
+    for (int i = 0; i < n && kume.kumeSayisi > 1; i++)
+    {
+        /* Ayni kumedeki iki odayi baglamak dongu yaratir: atla */
+        if (!kumeBirlestir(&kume, adaylar[i].a, adaylar[i].b))
+            continue;
+        tunelKaz(&kume, adaylar[i].a, adaylar[i].b);
+        tunelSayisi++;
+        kumeleriBoya(&kume);
+        bekle(250);
+    }
+
+    kumeYoket(&kume);
+    free(adaylar);
+}
+
 int main(int argc, char *argv[])
 {
     unsigned tohum = (argc > 1) ? (unsigned)strtoul(argv[1], NULL, 10) : (unsigned)time(NULL);
@@ -387,6 +509,9 @@ int main(int argc, char *argv[])
     odalariBul();
     odalariBoya();
     kirintilariTemizle();
+
+    baslikYaz("Karanlik Magara  |  3/4  Kruskal odalari en kisa tunellerle bagliyor...");
+    odalariBagla();
     bekle(800);
 
     printf("\x1b[%d;1H", yukseklik + UST_BOSLUK + 1);
