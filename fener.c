@@ -186,6 +186,153 @@ void magaraUret()
     }
 }
 
+/* ---------- Union-Find (ayrik kumeler) ----------
+ * Her eleman bir agacta; kokleri ayni olanlar ayni kumede.
+ * Yol kisaltma ve dereceye gore birlestirme sayesinde islemler neredeyse O(1).
+ */
+
+typedef struct
+{
+    int *ebeveyn;
+    int *derece;
+    int kumeSayisi;
+} AyrikKume;
+
+void kumeOlustur(AyrikKume *k, int n)
+{
+    k->ebeveyn = malloc(n * sizeof(int));
+    k->derece = calloc(n, sizeof(int));
+    k->kumeSayisi = n;
+    for (int i = 0; i < n; i++)
+        k->ebeveyn[i] = i;
+}
+
+int kumeBul(AyrikKume *k, int x)
+{
+    while (k->ebeveyn[x] != x)
+    {
+        k->ebeveyn[x] = k->ebeveyn[k->ebeveyn[x]]; /* yol kisaltma */
+        x = k->ebeveyn[x];
+    }
+    return x;
+}
+
+/* Iki kume gercekten birlestiyse 1, zaten aynilarsa 0 doner */
+int kumeBirlestir(AyrikKume *k, int a, int b)
+{
+    a = kumeBul(k, a);
+    b = kumeBul(k, b);
+    if (a == b)
+        return 0;
+    if (k->derece[a] < k->derece[b])
+    {
+        int gecici = a;
+        a = b;
+        b = gecici;
+    }
+    k->ebeveyn[b] = a;
+    if (k->derece[a] == k->derece[b])
+        k->derece[a]++;
+    k->kumeSayisi--;
+    return 1;
+}
+
+void kumeYoket(AyrikKume *k)
+{
+    free(k->ebeveyn);
+    free(k->derece);
+}
+
+/* ---------- Odalar: zemin hucrelerini Union-Find ile grupla ---------- */
+
+#define MAKS_ODA 512
+
+typedef struct
+{
+    int boyut;
+    long toplamY, toplamX; /* agirlik merkezini bulmak icin */
+    int capaY, capaX;      /* merkeze en yakin zemin hucresi; tuneller buradan cikar */
+} Oda;
+
+Oda odalar[MAKS_ODA];
+int odaSayisi = 0;
+int hucreOdasi[MAKS_Y][MAKS_X]; /* hucrenin oda numarasi, duvarsa -1 */
+
+/* Altin oranla hue atlayarak yan yana odalara hep farkli renk ver */
+void odaRengi(int oda, int *r, int *g, int *b)
+{
+    int ton = (oda * 97) % 360;
+    int bolge = ton / 60, f = (ton % 60) * 255 / 60;
+    int duzey[6][3] = {{255, f, 0}, {255 - f, 255, 0}, {0, 255, f},
+                       {0, 255 - f, 255}, {f, 0, 255}, {255, 0, 255 - f}};
+    *r = 60 + duzey[bolge][0] * 3 / 4;
+    *g = 60 + duzey[bolge][1] * 3 / 4;
+    *b = 60 + duzey[bolge][2] * 3 / 4;
+}
+
+void odalariBul()
+{
+    AyrikKume kume;
+    kumeOlustur(&kume, yukseklik * genislik);
+
+    /* Her zemin hucresini sag ve alt komsusuyla birlestir */
+    for (int y = 0; y < yukseklik; y++)
+        for (int x = 0; x < genislik; x++)
+        {
+            if (harita[y][x] != ZEMIN)
+                continue;
+            if (x + 1 < genislik && harita[y][x + 1] == ZEMIN)
+                kumeBirlestir(&kume, y * genislik + x, y * genislik + x + 1);
+            if (y + 1 < yukseklik && harita[y + 1][x] == ZEMIN)
+                kumeBirlestir(&kume, y * genislik + x, (y + 1) * genislik + x);
+        }
+
+    /* Her farkli koke bir oda numarasi ver */
+    int *kokOdasi = malloc(yukseklik * genislik * sizeof(int));
+    for (int i = 0; i < yukseklik * genislik; i++)
+        kokOdasi[i] = -1;
+
+    odaSayisi = 0;
+    for (int y = 0; y < yukseklik; y++)
+        for (int x = 0; x < genislik; x++)
+        {
+            hucreOdasi[y][x] = -1;
+            if (harita[y][x] != ZEMIN)
+                continue;
+            int kok = kumeBul(&kume, y * genislik + x);
+            if (kokOdasi[kok] == -1 && odaSayisi < MAKS_ODA)
+            {
+                kokOdasi[kok] = odaSayisi;
+                odalar[odaSayisi++] = (Oda){0, 0, 0, 0, 0};
+            }
+            int oda = kokOdasi[kok];
+            if (oda == -1)
+                continue;
+            hucreOdasi[y][x] = oda;
+            odalar[oda].boyut++;
+            odalar[oda].toplamY += y;
+            odalar[oda].toplamX += x;
+        }
+
+    free(kokOdasi);
+    kumeYoket(&kume);
+}
+
+void odalariBoya()
+{
+    for (int oda = 0; oda < odaSayisi; oda++)
+    {
+        int r, g, b;
+        odaRengi(oda, &r, &g, &b);
+        for (int y = 0; y < yukseklik; y++)
+            for (int x = 0; x < genislik; x++)
+                if (hucreOdasi[y][x] == oda)
+                    hucreBoya(y, x, r, g, b);
+        fflush(stdout);
+        bekle(250);
+    }
+}
+
 int main(int argc, char *argv[])
 {
     unsigned tohum = (argc > 1) ? (unsigned)strtoul(argv[1], NULL, 10) : (unsigned)time(NULL);
@@ -197,6 +344,10 @@ int main(int argc, char *argv[])
     baslikYaz("Karanlik Magara  |  1/4  Gurultuden magara olusuyor...");
     ekranHazirla();
     magaraUret();
+
+    baslikYaz("Karanlik Magara  |  2/4  Union-Find kopuk odalari buluyor...");
+    odalariBul();
+    odalariBoya();
     bekle(800);
 
     printf("\x1b[%d;1H", yukseklik + UST_BOSLUK + 1);
