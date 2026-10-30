@@ -493,6 +493,41 @@ void odalariBagla()
     free(adaylar);
 }
 
+/* ---------- Kuyruk (Queue): dairesel dizi ---------- */
+
+typedef struct
+{
+    int *veri; /* hucreler y * genislik + x olarak tutulur */
+    int bas, son, adet, kapasite;
+} Kuyruk;
+
+void kuyrukOlustur(Kuyruk *k, int kapasite)
+{
+    k->veri = malloc(kapasite * sizeof(int));
+    k->bas = k->son = k->adet = 0;
+    k->kapasite = kapasite;
+}
+
+void kuyrukEkle(Kuyruk *k, int deger)
+{
+    k->veri[k->son] = deger;
+    k->son = (k->son + 1) % k->kapasite;
+    k->adet++;
+}
+
+int kuyrukCikar(Kuyruk *k)
+{
+    int deger = k->veri[k->bas];
+    k->bas = (k->bas + 1) % k->kapasite;
+    k->adet--;
+    return deger;
+}
+
+void kuyrukYoket(Kuyruk *k)
+{
+    free(k->veri);
+}
+
 int main(int argc, char *argv[])
 {
     unsigned tohum = (argc > 1) ? (unsigned)strtoul(argv[1], NULL, 10) : (unsigned)time(NULL);
