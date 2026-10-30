@@ -258,7 +258,7 @@ Oda odalar[MAKS_ODA];
 int odaSayisi = 0;
 int hucreOdasi[MAKS_Y][MAKS_X]; /* hucrenin oda numarasi, duvarsa -1 */
 
-/* Altin oranla hue atlayarak yan yana odalara hep farkli renk ver */
+/* Renk tonunda 97 derece atlayarak yan yana numaralara hep farkli renk ver */
 void odaRengi(int oda, int *r, int *g, int *b)
 {
     int ton = (oda * 97) % 360;
@@ -307,7 +307,10 @@ void odalariBul()
             }
             int oda = kokOdasi[kok];
             if (oda == -1)
+            {
+                harita[y][x] = DUVAR; /* oda siniri asildi: kopuk kalmasin diye duvar yap */
                 continue;
+            }
             hucreOdasi[y][x] = oda;
             odalar[oda].boyut++;
             odalar[oda].toplamY += y;
@@ -333,6 +336,41 @@ void odalariBoya()
     }
 }
 
+/* Birkac hucrelik kirinti odalar tunele degmez: kirmizi yanip duvara donusur */
+#define KUCUK_ODA 8
+
+int kucukOdaSayisi = 0;
+
+void kirintilariTemizle()
+{
+    int vardi = 0;
+    for (int y = 0; y < yukseklik; y++)
+        for (int x = 0; x < genislik; x++)
+        {
+            int oda = hucreOdasi[y][x];
+            if (oda >= 0 && odalar[oda].boyut < KUCUK_ODA)
+            {
+                hucreBoya(y, x, 230, 40, 40);
+                harita[y][x] = DUVAR;
+                vardi = 1;
+            }
+        }
+    for (int oda = 0; oda < odaSayisi; oda++)
+        if (odalar[oda].boyut < KUCUK_ODA)
+            kucukOdaSayisi++;
+
+    if (!vardi)
+        return;
+    fflush(stdout);
+    bekle(500);
+    odalariBul(); /* kalan odalari yeniden numarala */
+    for (int y = 0; y < yukseklik; y++)
+        for (int x = 0; x < genislik; x++)
+            if (harita[y][x] == DUVAR)
+                hucreBoya(y, x, 28, 28, 36);
+    odalariBoya();
+}
+
 int main(int argc, char *argv[])
 {
     unsigned tohum = (argc > 1) ? (unsigned)strtoul(argv[1], NULL, 10) : (unsigned)time(NULL);
@@ -348,6 +386,7 @@ int main(int argc, char *argv[])
     baslikYaz("Karanlik Magara  |  2/4  Union-Find kopuk odalari buluyor...");
     odalariBul();
     odalariBoya();
+    kirintilariTemizle();
     bekle(800);
 
     printf("\x1b[%d;1H", yukseklik + UST_BOSLUK + 1);
