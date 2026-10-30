@@ -559,6 +559,14 @@ void zeminBoya(int y, int x, double parlaklik)
     hucreBoya(y, x, kademe * 255 / 48, kademe * 190 / 48, kademe * 90 / 48);
 }
 
+double *titreme = NULL; /* her fenerin o anki gucu; NULL iken hepsi tam guc */
+
+/* Hucrenin o anki isigi: kalici parlaklik x sahibi olan fenerin titremesi */
+double hucreIsigi(int y, int x)
+{
+    return titreme == NULL ? isik[y][x] : isik[y][x] * titreme[sahip[y][x]];
+}
+
 /* Duvar kendi isik uretmez: 8 komsusundaki en parlak zeminin isigini soluk bir
    tas rengiyle yansitir */
 void duvarBoya(int y, int x)
@@ -570,8 +578,8 @@ void duvarBoya(int y, int x)
             int ny = y + dy, nx = x + dx;
             if (ny < 0 || ny >= yukseklik || nx < 0 || nx >= genislik)
                 continue;
-            if (harita[ny][nx] == ZEMIN && isik[ny][nx] > enParlak)
-                enParlak = isik[ny][nx];
+            if (harita[ny][nx] == ZEMIN && hucreIsigi(ny, nx) > enParlak)
+                enParlak = hucreIsigi(ny, nx);
         }
     int kademe = (int)(enParlak * 48 + 0.5);
     hucreBoya(y, x, kademe * 95 / 48, kademe * 78 / 48, kademe * 66 / 48);
@@ -731,6 +739,47 @@ void magarayiAydinlat()
     }
 }
 
+/* Her fener kendi hedef gucune dogru yumusakca kayar: alev gibi titrer */
+void fenerleriTitret(int kareSayisi)
+{
+    titreme = malloc(fenerSayisi * sizeof(double));
+    for (int i = 0; i < fenerSayisi; i++)
+        titreme[i] = 1.0;
+
+    for (int kare = 0; kare < kareSayisi; kare++)
+    {
+        for (int i = 0; i < fenerSayisi; i++)
+        {
+            double hedef = 0.70 + (rand() % 31) / 100.0;
+            titreme[i] += (hedef - titreme[i]) * 0.5;
+        }
+        for (int y = 0; y < yukseklik; y++)
+            for (int x = 0; x < genislik; x++)
+            {
+                if (harita[y][x] == ZEMIN)
+                    zeminBoya(y, x, hucreIsigi(y, x));
+                else
+                    duvarBoya(y, x);
+            }
+        fflush(stdout);
+        bekle(70);
+    }
+
+    free(titreme);
+    titreme = NULL;
+
+    /* Titreme bitince kalici parlakliga don */
+    for (int y = 0; y < yukseklik; y++)
+        for (int x = 0; x < genislik; x++)
+        {
+            if (harita[y][x] == ZEMIN)
+                zeminBoya(y, x, isik[y][x]);
+            else
+                duvarBoya(y, x);
+        }
+    fflush(stdout);
+}
+
 void fenerleriSil()
 {
     while (fenerler != NULL)
@@ -781,7 +830,8 @@ int main(int argc, char *argv[])
     herSeyiKarart();
     bekle(1000);
     magarayiAydinlat();
-    bekle(800);
+    baslikYaz("Karanlik Magara  |  Her yer aydinlandi!");
+    fenerleriTitret(60);
     fenerleriSil();
 
     printf("\x1b[%d;1H", yukseklik + UST_BOSLUK + 1);
