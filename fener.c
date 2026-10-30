@@ -124,6 +124,68 @@ void ekranHazirla()
     fflush(stdout);
 }
 
+/* ---------- Magara: hucresel otomat ---------- */
+
+#define DUVAR 1
+#define ZEMIN 0
+
+char harita[MAKS_Y][MAKS_X];
+
+void magaraCiz()
+{
+    for (int y = 0; y < yukseklik; y++)
+        for (int x = 0; x < genislik; x++)
+        {
+            if (harita[y][x] == DUVAR)
+                hucreBoya(y, x, 28, 28, 36);
+            else
+                hucreBoya(y, x, 110, 110, 125);
+        }
+    fflush(stdout);
+}
+
+/* Hucrenin kendisi ve 8 komsusu icindeki duvar sayisi; harita disi duvar sayilir */
+int duvarSay(int y, int x)
+{
+    int sayi = 0;
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            int ny = y + dy, nx = x + dx;
+            if (ny < 0 || ny >= yukseklik || nx < 0 || nx >= genislik || harita[ny][nx] == DUVAR)
+                sayi++;
+        }
+    return sayi;
+}
+
+/* %45 rastgele duvarla basla. Her turda 9 hucrelik komsulukta cogunluk duvarsa
+   hucre duvar olur; gurultu kendiliginden yumusak odalara donusur. */
+void magaraUret()
+{
+    for (int y = 0; y < yukseklik; y++)
+        for (int x = 0; x < genislik; x++)
+        {
+            int kenar = (y == 0 || y == yukseklik - 1 || x == 0 || x == genislik - 1);
+            harita[y][x] = (kenar || rand() % 100 < 45) ? DUVAR : ZEMIN;
+        }
+    magaraCiz();
+    bekle(500);
+
+    static char yeni[MAKS_Y][MAKS_X];
+    for (int tur = 0; tur < 5; tur++)
+    {
+        for (int y = 0; y < yukseklik; y++)
+            for (int x = 0; x < genislik; x++)
+            {
+                int kenar = (y == 0 || y == yukseklik - 1 || x == 0 || x == genislik - 1);
+                yeni[y][x] = (kenar || duvarSay(y, x) >= 5) ? DUVAR : ZEMIN;
+            }
+        memcpy(harita, yeni, sizeof(harita));
+        magaraCiz();
+        bekle(350);
+    }
+}
+
 int main(int argc, char *argv[])
 {
     unsigned tohum = (argc > 1) ? (unsigned)strtoul(argv[1], NULL, 10) : (unsigned)time(NULL);
@@ -132,8 +194,9 @@ int main(int argc, char *argv[])
     signal(SIGINT, kesmeYakala);
     terminalHazirla();
     boyutHesapla();
-    baslikYaz("Karanlik Magara");
+    baslikYaz("Karanlik Magara  |  1/4  Gurultuden magara olusuyor...");
     ekranHazirla();
+    magaraUret();
     bekle(800);
 
     printf("\x1b[%d;1H", yukseklik + UST_BOSLUK + 1);
