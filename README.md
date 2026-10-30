@@ -70,3 +70,29 @@ gcc -Wall -O2 rota.c -o rota.exe       # Linux'ta sona -lm ekle
 | Graf (bağlı liste ile komşuluk listesi) | İller ve aralarındaki yollar |
 | Min-heap (lazy deletion) | Dijkstra'da sıradaki en yakın il |
 | Yığın | Rotanın ters çevrilmesi |
+
+## fener.c – Karanlık Mağara 💡
+
+Rastgele bir mağara oluşur, kopuk odaları bağlanır, sonra her yer aydınlanana kadar en karanlık noktaya yeni bir fener konur:
+
+1. Rastgele gürültü, hücresel otomatla birkaç turda mağaraya dönüşür.
+2. **Union-Find** birbirinden kopuk odaları bulur ve her birini ayrı renge boyar. Kırıntı odalar duvara dönüşür.
+3. **Kruskal** olası tünelleri kısadan uzuna sıralar, sadece ayrı kümeleri birleştirenleri kazar. Birleşen odalar aynı renge döner.
+4. Her yer kararır. Fener yanar ve ışık **BFS** ile zeminde yayılır: köşeleri döner, duvardan geçmez, mesafeyle zayıflar.
+5. **Çok kaynaklı BFS** en karanlık noktayı bulur ve oraya yeni fener konur. Bu, ışıksız yer kalmayana kadar sürer.
+6. Finalde her fener alev gibi kendi başına titrer.
+
+```
+gcc -Wall -O2 fener.c -o fener.exe
+.\fener.exe        # her seferinde yeni mağara
+.\fener.exe 42     # 42 tohumuyla hep aynı mağara
+```
+
+Renkler için 24 bit (truecolor) destekli bir terminal gerekir. VS Code terminali ve Windows Terminal bunu destekler.
+
+| Veri yapısı | Nerede |
+|---|---|
+| Union-Find (yol kısaltma, dereceye göre birleştirme) | Oda bulma, Kruskal'da döngü engelleme |
+| Dairesel kuyruk | Işığın yayılması, en karanlık noktanın bulunması |
+| Bağlı liste | Fenerler |
+| Sıralı dizi (`qsort`) | Kruskal'ın tünel adayları |
