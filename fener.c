@@ -780,6 +780,30 @@ void fenerleriTitret(int kareSayisi)
     fflush(stdout);
 }
 
+/* ---------- Ozet paneli ---------- */
+
+void ozetYaz(unsigned tohum)
+{
+    int zemin = 0, aydinlik = 0;
+    for (int y = 0; y < yukseklik; y++)
+        for (int x = 0; x < genislik; x++)
+            if (harita[y][x] == ZEMIN)
+            {
+                zemin++;
+                if (isik[y][x] > 0)
+                    aydinlik++;
+            }
+
+    printf("\x1b[0m\x1b[%d;1H", yukseklik + UST_BOSLUK + 2);
+    printf("\x1b[1;97mMagara:\x1b[0m %d x %d, %d zemin hucresi\n", genislik, yukseklik, zemin);
+    printf("\x1b[38;5;213mUnion-Find\x1b[0m %d oda buldu, %d kirinti oda duvar oldu\n", odaSayisi, kucukOdaSayisi);
+    printf("\x1b[38;5;51mKruskal\x1b[0m    %d tunel kazdi (%d hucre)\n", tunelSayisi, tunelHucresi);
+    printf("\x1b[38;5;220mBFS\x1b[0m        %d fenerle zeminin %%%d'ini aydinlatti\n",
+           fenerSayisi, zemin > 0 ? 100 * aydinlik / zemin : 0);
+    printf("\x1b[2mAyni magarayi tekrar gormek icin: fener.exe %u\x1b[0m", tohum);
+    fflush(stdout);
+}
+
 void fenerleriSil()
 {
     while (fenerler != NULL)
@@ -832,9 +856,9 @@ int main(int argc, char *argv[])
     magarayiAydinlat();
     baslikYaz("Karanlik Magara  |  Her yer aydinlandi!");
     fenerleriTitret(60);
+    ozetYaz(tohum);
     fenerleriSil();
 
-    printf("\x1b[%d;1H", yukseklik + UST_BOSLUK + 1);
     terminalBirak();
     return 0;
 }
