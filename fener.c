@@ -559,6 +559,36 @@ void zeminBoya(int y, int x, double parlaklik)
     hucreBoya(y, x, kademe * 255 / 48, kademe * 190 / 48, kademe * 90 / 48);
 }
 
+/* Duvar kendi isik uretmez: 8 komsusundaki en parlak zeminin isigini soluk bir
+   tas rengiyle yansitir */
+void duvarBoya(int y, int x)
+{
+    double enParlak = 0;
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            int ny = y + dy, nx = x + dx;
+            if (ny < 0 || ny >= yukseklik || nx < 0 || nx >= genislik)
+                continue;
+            if (harita[ny][nx] == ZEMIN && isik[ny][nx] > enParlak)
+                enParlak = isik[ny][nx];
+        }
+    int kademe = (int)(enParlak * 48 + 0.5);
+    hucreBoya(y, x, kademe * 95 / 48, kademe * 78 / 48, kademe * 66 / 48);
+}
+
+/* Bir zemin hucresi parlayinca cevresindeki duvarlar da guncellenir */
+void cevreDuvarlariBoya(int y, int x)
+{
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            int ny = y + dy, nx = x + dx;
+            if (ny >= 0 && ny < yukseklik && nx >= 0 && nx < genislik && harita[ny][nx] == DUVAR)
+                duvarBoya(ny, nx);
+        }
+}
+
 void fenerCiz(Fener *f)
 {
     printf("\x1b[%d;%dH\x1b[48;2;255;210;120m\xF0\x9F\x92\xA1\x1b[0m", f->y + UST_BOSLUK + 1, f->x * 2 + 1); /* ampul */
@@ -578,6 +608,7 @@ void fenerYak(int y, int x)
     isik[y][x] = 1.0;
     sahip[y][x] = f->no;
     fenerCiz(f);
+    cevreDuvarlariBoya(y, x);
 
     static int uzaklik[MAKS_Y][MAKS_X];
     for (int i = 0; i < yukseklik; i++)
@@ -611,6 +642,7 @@ void fenerYak(int y, int x)
             isik[cy][cx] = parlaklik;
             sahip[cy][cx] = f->no;
             zeminBoya(cy, cx, parlaklik);
+            cevreDuvarlariBoya(cy, cx);
         }
 
         if (d == ISIK_YARICAP)
