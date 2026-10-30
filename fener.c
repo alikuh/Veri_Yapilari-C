@@ -528,6 +528,126 @@ void kuyrukYoket(Kuyruk *k)
     free(k->veri);
 }
 
+/* ---------- Fenerler: bagli liste, isik BFS ile yayilir ---------- */
+
+#define ISIK_YARICAP 9
+
+typedef struct Fener
+{
+    int y, x;
+    int no;
+    struct Fener *sonraki;
+} Fener;
+
+Fener *fenerler = NULL; /* listenin basi: en son yakilan fener */
+int fenerSayisi = 0;
+
+double isik[MAKS_Y][MAKS_X]; /* hucrenin parlakligi, 0 = zifiri karanlik */
+int sahip[MAKS_Y][MAKS_X];   /* hucreyi en cok aydinlatan fenerin numarasi */
+char fenerVar[MAKS_Y][MAKS_X];
+
+int dy4[4] = {-1, 0, 1, 0};
+int dx4[4] = {0, 1, 0, -1};
+
+/* Parlakligi sicak bir fener rengine cevir. Kademeli yuvarlama, gereksiz
+   ekran yazimini azaltir. */
+void zeminBoya(int y, int x, double parlaklik)
+{
+    if (fenerVar[y][x])
+        return;
+    int kademe = (int)(parlaklik * 48 + 0.5);
+    hucreBoya(y, x, kademe * 255 / 48, kademe * 190 / 48, kademe * 90 / 48);
+}
+
+void fenerCiz(Fener *f)
+{
+    printf("\x1b[%d;%dH\x1b[48;2;255;210;120m\xF0\x9F\x92\xA1\x1b[0m", f->y + UST_BOSLUK + 1, f->x * 2 + 1); /* ampul */
+}
+
+/* Ayni uzakliktaki hucreler ayni anda yanar; ekranda halka halka yayilan isik */
+void fenerYak(int y, int x)
+{
+    Fener *f = malloc(sizeof(Fener));
+    f->y = y;
+    f->x = x;
+    f->no = fenerSayisi++;
+    f->sonraki = fenerler; /* listenin basina ekle: O(1) */
+    fenerler = f;
+
+    fenerVar[y][x] = 1;
+    isik[y][x] = 1.0;
+    sahip[y][x] = f->no;
+    fenerCiz(f);
+
+    static int uzaklik[MAKS_Y][MAKS_X];
+    for (int i = 0; i < yukseklik; i++)
+        for (int j = 0; j < genislik; j++)
+            uzaklik[i][j] = -1;
+
+    Kuyruk kuyruk;
+    kuyrukOlustur(&kuyruk, yukseklik * genislik);
+    uzaklik[y][x] = 0;
+    kuyrukEkle(&kuyruk, y * genislik + x);
+
+    int sonKatman = 0;
+    while (kuyruk.adet > 0)
+    {
+        int hucre = kuyrukCikar(&kuyruk);
+        int cy = hucre / genislik, cx = hucre % genislik;
+        int d = uzaklik[cy][cx];
+
+        if (d != sonKatman)
+        {
+            sonKatman = d;
+            fflush(stdout);
+            bekle(20);
+        }
+
+        /* Isik uzakliga gore karesel azalir; en uzakta bile hafifce gorunur */
+        double oran = 1.0 - (double)d / (ISIK_YARICAP + 1);
+        double parlaklik = 0.12 + 0.88 * oran * oran;
+        if (parlaklik > isik[cy][cx])
+        {
+            isik[cy][cx] = parlaklik;
+            sahip[cy][cx] = f->no;
+            zeminBoya(cy, cx, parlaklik);
+        }
+
+        if (d == ISIK_YARICAP)
+            continue;
+        for (int yon = 0; yon < 4; yon++)
+        {
+            int ny = cy + dy4[yon], nx = cx + dx4[yon];
+            if (harita[ny][nx] == ZEMIN && uzaklik[ny][nx] == -1)
+            {
+                uzaklik[ny][nx] = d + 1;
+                kuyrukEkle(&kuyruk, ny * genislik + nx);
+            }
+        }
+    }
+
+    fflush(stdout);
+    kuyrukYoket(&kuyruk);
+}
+
+void fenerleriSil()
+{
+    while (fenerler != NULL)
+    {
+        Fener *sonraki = fenerler->sonraki;
+        free(fenerler);
+        fenerler = sonraki;
+    }
+}
+
+void herSeyiKarart()
+{
+    for (int y = 0; y < yukseklik; y++)
+        for (int x = 0; x < genislik; x++)
+            hucreBoya(y, x, 0, 0, 0);
+    fflush(stdout);
+}
+
 int main(int argc, char *argv[])
 {
     unsigned tohum = (argc > 1) ? (unsigned)strtoul(argv[1], NULL, 10) : (unsigned)time(NULL);
@@ -544,10 +664,24 @@ int main(int argc, char *argv[])
     odalariBul();
     odalariBoya();
     kirintilariTemizle();
+    if (odaSayisi == 0)
+    {
+        baslikYaz("Bu tohumda hic oda cikmadi, baska bir tohum dene.");
+        printf("\x1b[%d;1H", yukseklik + UST_BOSLUK + 1);
+        terminalBirak();
+        return 1;
+    }
 
     baslikYaz("Karanlik Magara  |  3/4  Kruskal odalari en kisa tunellerle bagliyor...");
     odalariBagla();
     bekle(800);
+
+    baslikYaz("Karanlik Magara  |  4/4  Isiklar sondu...");
+    herSeyiKarart();
+    bekle(1000);
+    fenerYak(odalar[0].capaY, odalar[0].capaX);
+    bekle(800);
+    fenerleriSil();
 
     printf("\x1b[%d;1H", yukseklik + UST_BOSLUK + 1);
     terminalBirak();
