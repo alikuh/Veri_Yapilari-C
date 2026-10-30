@@ -630,6 +630,75 @@ void fenerYak(int y, int x)
     kuyrukYoket(&kuyruk);
 }
 
+/* Cok kaynakli BFS: tum fenerler ayni anda kuyruga girer, boylece her hucre
+   en yakin fenere olan uzakligini alir. En uzak hucre en karanlik noktadir.
+   Hicbir fenere ulasamayan hucre varsa onu tercih eder. Donus: en buyuk uzaklik. */
+int enKaranlikNokta(int *enY, int *enX)
+{
+    static int uzaklik[MAKS_Y][MAKS_X];
+    for (int y = 0; y < yukseklik; y++)
+        for (int x = 0; x < genislik; x++)
+            uzaklik[y][x] = -1;
+
+    Kuyruk kuyruk;
+    kuyrukOlustur(&kuyruk, yukseklik * genislik);
+    for (Fener *f = fenerler; f != NULL; f = f->sonraki)
+    {
+        uzaklik[f->y][f->x] = 0;
+        kuyrukEkle(&kuyruk, f->y * genislik + f->x);
+    }
+
+    int enBuyuk = 0;
+    while (kuyruk.adet > 0)
+    {
+        int hucre = kuyrukCikar(&kuyruk);
+        int cy = hucre / genislik, cx = hucre % genislik;
+        if (uzaklik[cy][cx] > enBuyuk)
+        {
+            enBuyuk = uzaklik[cy][cx];
+            *enY = cy;
+            *enX = cx;
+        }
+        for (int yon = 0; yon < 4; yon++)
+        {
+            int ny = cy + dy4[yon], nx = cx + dx4[yon];
+            if (harita[ny][nx] == ZEMIN && uzaklik[ny][nx] == -1)
+            {
+                uzaklik[ny][nx] = uzaklik[cy][cx] + 1;
+                kuyrukEkle(&kuyruk, ny * genislik + nx);
+            }
+        }
+    }
+    kuyrukYoket(&kuyruk);
+
+    for (int y = 0; y < yukseklik; y++)
+        for (int x = 0; x < genislik; x++)
+            if (harita[y][x] == ZEMIN && uzaklik[y][x] == -1)
+            {
+                *enY = y;
+                *enX = x;
+                return yukseklik * genislik; /* baglantisiz hucre: en karanliktan da karanlik */
+            }
+    return enBuyuk;
+}
+
+/* Isigin ulasmadigi hucre kalmayana kadar en karanlik noktaya fener koy */
+void magarayiAydinlat()
+{
+    fenerYak(odalar[0].capaY, odalar[0].capaX);
+    bekle(300);
+
+    int y = 0, x = 0;
+    while (enKaranlikNokta(&y, &x) > ISIK_YARICAP)
+    {
+        fenerYak(y, x);
+        char baslik[96];
+        snprintf(baslik, sizeof(baslik), "Karanlik Magara  |  4/4  En karanlik noktaya fener: %d", fenerSayisi);
+        baslikYaz(baslik);
+        bekle(180);
+    }
+}
+
 void fenerleriSil()
 {
     while (fenerler != NULL)
@@ -679,7 +748,7 @@ int main(int argc, char *argv[])
     baslikYaz("Karanlik Magara  |  4/4  Isiklar sondu...");
     herSeyiKarart();
     bekle(1000);
-    fenerYak(odalar[0].capaY, odalar[0].capaX);
+    magarayiAydinlat();
     bekle(800);
     fenerleriSil();
 
