@@ -1,0 +1,101 @@
+hayvan,Memeli mi?,Kuş mu?,Suda mı yaşar?,Uçabilir mi?,Evcil hayvan mı?,Et yer mi?,İnsandan büyük mü?,Dört ayaklı mı?,Boynuzu var mı?,Çizgili mi?,Zehirli mi?,Böcek mi?,Sürüngen mi?,Sütü içilir mi?,Havlar mı?,Hortumu var mı?,Kabuğu var mı?,Gece mi avlanır?,Kedigil mi?,Kızıl renkli mi?,Yünlü mü?,Uzun kulaklı mı?,Hörgücü var mı?,Gıdaklar mı?,Filden büyük mü?,Zıplayarak mı ilerler?,Sokar mı?,Elleri insan eline benzer mi?,Balık mı?,Denizde mi yaşar?,Sekiz kolu ya da bacağı var mı?,Upuzun ve ayaksız mı?,Kemirgen mi?,Çatallı boynuzu var mı?,Kutup bölgelerinde mi yaşar?,Ağzından dışarı uzun dişi çıkar mı?,Benekli mi?,Simsiyah mı?,Ötüşüyle ünlü mü?,Konuşmaları taklit eder mi?,Uzun bacaklı kuş mu?,Pembe mi?,Uzun boyunlu mu?,Gagası çok büyük mü?,Leş yer mi?,Kuyruğunu yelpaze gibi açar mı?,Göçmen kuş mu?,Yassı mı?,Renk değiştirir mi?,Kıskaçları var mı?,Yan yan yürür mü?,Kan emer mi?,Işık saçar mı?,Haşere mi?,Kanatları rengârenk mi?,Keseli mi?,Siyah beyaz mı?,Dikenli mi?,Toprak altında mı yaşar?,Çamurda yatmayı sever mi?
+Kedi,e,h,h,h,e,e,h,e,h,h,h,h,h,h,h,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Köpek,e,h,h,h,e,e,h,e,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+İnek,e,h,h,h,e,h,e,e,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Koyun,e,h,h,h,e,h,h,e,h,h,h,h,h,e,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Keçi,e,h,h,h,e,h,h,e,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+At,e,h,h,h,e,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Eşek,e,h,h,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Deve,e,h,h,h,e,h,e,e,h,h,h,h,h,e,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Tavuk,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Hindi,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Ördek,h,e,e,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Kartal,h,e,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Baykuş,h,e,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Serçe,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Penguen,h,e,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h
+Yunus,e,h,e,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Balina,e,h,e,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Hamsi,h,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Köpekbalığı,h,h,e,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Yengeç,h,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,e,h,h,h,h,h,h,h,h,h
+Kaplumbağa,h,h,h,h,h,h,h,e,h,h,h,h,e,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Yılan,h,h,h,h,h,e,h,h,h,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Timsah,h,h,e,h,h,e,e,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Kertenkele,h,h,h,h,h,e,h,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Arı,h,h,h,e,h,h,h,h,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Kelebek,h,h,h,e,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h
+Karınca,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Örümcek,h,h,h,h,h,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Aslan,e,h,h,h,h,e,e,e,h,h,h,h,h,h,h,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Kaplan,e,h,h,h,h,e,e,e,h,e,h,h,h,h,h,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Kurt,e,h,h,h,h,e,h,e,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Tilki,e,h,h,h,h,e,h,e,h,h,h,h,h,h,h,h,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Ayı,e,h,h,h,h,e,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Fil,e,h,h,h,h,h,e,e,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Zürafa,e,h,h,h,h,h,e,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Zebra,e,h,h,h,h,h,e,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h
+Maymun,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Tavşan,e,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Fare,e,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h
+Yarasa,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Kurbağa,h,h,e,h,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Çita,e,h,h,h,h,e,e,e,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Panter,e,h,h,h,h,e,e,e,h,h,h,h,h,h,h,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Sırtlan,e,h,h,h,h,e,h,e,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Geyik,e,h,h,h,h,h,e,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Ren Geyiği,e,h,h,h,h,h,e,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Antilop,e,h,h,h,h,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Gergedan,e,h,h,h,h,h,e,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Su Aygırı,e,h,e,h,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e
+Goril,e,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Kanguru,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h
+Koala,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h
+Panda,e,h,h,h,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h
+Kutup Ayısı,e,h,h,h,h,e,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Sincap,e,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Kirpi,e,h,h,h,h,e,h,e,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h
+Kunduz,e,h,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Köstebek,e,h,h,h,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h
+Yaban Domuzu,e,h,h,h,h,e,h,e,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Fok,e,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Mors,e,h,e,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Susamuru,e,h,e,h,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Manda,e,h,h,h,e,h,e,e,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e
+Domuz,e,h,h,h,e,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e
+Hamster,e,h,h,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Lama,e,h,h,h,e,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Leylek,h,e,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,e,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h
+Flamingo,h,e,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Papağan,h,e,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h
+Karga,h,e,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Kuğu,h,e,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Deve Kuşu,h,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Tavus Kuşu,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,e,h,h,h,h,h
+Martı,h,e,e,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Akbaba,h,e,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Bülbül,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h
+Pelikan,h,e,e,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Kırlangıç,h,e,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h
+Alabalık,h,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Vatoz,h,h,e,h,h,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h
+Yılan Balığı,h,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Ahtapot,h,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h
+Denizanası,h,h,e,h,h,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Karides,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Yıldız Balığı,h,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h
+Istakoz,h,h,e,h,h,e,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h
+Bukalemun,h,h,h,h,h,e,h,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h
+Piton,h,h,h,h,h,e,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Komodo Ejderi,h,h,h,h,h,e,e,e,h,h,e,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Sivrisinek,h,h,h,e,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,e,h,h,h,h,h,h
+Karasinek,h,h,h,e,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h
+Çekirge,h,h,h,e,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Uğur Böceği,h,h,h,e,h,e,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Ateş Böceği,h,h,h,e,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h
+Hamam Böceği,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h
+Yusufçuk,h,h,h,e,h,e,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Akrep,h,h,h,h,h,e,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h
+Salyangoz,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h
+Solucan,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h
+Kene,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,e,h,e,h,h,h,h,h,h
