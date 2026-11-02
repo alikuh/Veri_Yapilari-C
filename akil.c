@@ -457,6 +457,53 @@ Dugum *hafizadanOku()
     return kok;
 }
 
+/* ---------- Celiski bulma ---------- */
+
+/* Yigin ile DFS: inerken push, sonuc yoksa geri donerken pop.
+   Bulununca yigin kokten hedefe giden yolu tutar. */
+int yolBul(Dugum *d, Dugum *hedef, Yigin *yol)
+{
+    if (d == hedef)
+        return 1;
+    if (yaprakMi(d))
+        return 0;
+
+    yiginEkle(yol, d, 1);
+    if (yolBul(d->evet, hedef, yol))
+        return 1;
+    yiginCikar(yol);
+
+    yiginEkle(yol, d, 0);
+    if (yolBul(d->hayir, hedef, yol))
+        return 1;
+    yiginCikar(yol);
+    return 0;
+}
+
+/* Kullanicinin yolu ile bilinen yaprağın yolu ayni kokten baslar; ilk farkli
+   cevap, kullanicinin hayvanla celistigi sorudur. */
+void celiskiGoster(Dugum *kok, Yigin *kullaniciYolu, Dugum *bilinen)
+{
+    Yigin dogruYol;
+    yiginOlustur(&dogruYol);
+    yolBul(kok, bilinen, &dogruYol);
+
+    for (int i = 0; i < kullaniciYolu->tepe && i < dogruYol.tepe; i++)
+    {
+        if (kullaniciYolu->veri[i].cevap != dogruYol.veri[i].cevap)
+        {
+            printf("\n\x1b[1;93mYakaladım!\x1b[0m \"%s\" sorusuna \x1b[1m%s\x1b[0m dedin,\n",
+                   dogruYol.veri[i].dugum->metin, kullaniciYolu->veri[i].cevap ? "evet" : "hayır");
+            printf("ama bana öğretilene göre %s için cevap \x1b[1m%s\x1b[0m.\n",
+                   bilinen->metin, dogruYol.veri[i].cevap ? "evet" : "hayır");
+            break;
+        }
+    }
+    printf("\n%s için bildiğim yol:\n\n", bilinen->metin);
+    yolYaz(&dogruYol, bilinen->metin);
+    yiginYoket(&dogruYol);
+}
+
 /* ---------- Ogrenme ---------- */
 
 /* Bos olmayan bir metin ister. Giris bittiyse 0 doner. */
@@ -492,16 +539,22 @@ void yapragiBol(Dugum *yaprak, const char *soru, const char *yeniHayvan, int yen
 
 /* Tum cevaplar alinmadan agaca dokunulmaz: yarida kesilirse bilgi bozulmaz.
    Giris bittiyse 0 doner. */
-int yenisiniOgren(Dugum *kok, Dugum *yaprak)
+int yenisiniOgren(Dugum *kok, Dugum *yaprak, Yigin *yol)
 {
     char hayvan[MAKS_SATIR], soru[MAKS_SATIR], metin[MAKS_SATIR * 2 + 64];
 
     if (!metinSor("Peki hangi hayvandı?", hayvan, sizeof(hayvan)))
         return 0;
 
-    if (hashBul(hayvan) != NULL)
+    Dugum *bilinen = hashBul(hayvan);
+    if (bilinen == yaprak)
     {
-        printf("\n\x1b[1;93mAma ben %s biliyorum!\x1b[0m Ağaca ikinci kez eklemiyorum.\n", hayvan);
+        printf("\n\x1b[1;93mDur bakalım!\x1b[0m Ben de tam olarak %s dedim, sen \"hayır\" dedin.\n", bilinen->metin);
+        return 1;
+    }
+    if (bilinen != NULL)
+    {
+        celiskiGoster(kok, yol, bilinen);
         return 1;
     }
 
@@ -561,7 +614,7 @@ int elOyna(Dugum *kok)
     else
     {
         printf("\n\x1b[1;91mBilemedim.\x1b[0m Bana öğretir misin?\n\n");
-        if (!yenisiniOgren(kok, d))
+        if (!yenisiniOgren(kok, d, &yol))
         {
             yiginYoket(&yol);
             return 0;
