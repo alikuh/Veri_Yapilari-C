@@ -324,6 +324,89 @@ void yolYaz(Yigin *yol, const char *sonuc)
     printf("  %*s\x1b[1;93m%s\x1b[0m\n", yol->tepe * 2, "", sonuc);
 }
 
+/* ---------- Hash tablosu: sadelestirilmis ad -> yaprak ----------
+ * Carpisan kayitlar ayni kovanin bagli listesinde durur (chaining).
+ * Asal sayida kova, anahtarlari kovalara daha duzgun dagitir.
+ */
+
+#define KOVA_SAYISI 101
+
+typedef struct Kayit
+{
+    char *anahtar;
+    Dugum *yaprak;
+    struct Kayit *sonraki;
+} Kayit;
+
+Kayit *kovalar[KOVA_SAYISI];
+
+/* djb2: hash = hash * 33 + karakter */
+unsigned hashHesapla(const char *anahtar)
+{
+    unsigned hash = 5381;
+    for (const unsigned char *p = (const unsigned char *)anahtar; *p; p++)
+        hash = hash * 33 + *p;
+    return hash % KOVA_SAYISI;
+}
+
+Dugum *hashBul(const char *ad)
+{
+    char anahtar[MAKS_SATIR];
+    sadelestir(ad, anahtar, sizeof(anahtar));
+    for (Kayit *k = kovalar[hashHesapla(anahtar)]; k != NULL; k = k->sonraki)
+        if (strcmp(k->anahtar, anahtar) == 0)
+            return k->yaprak;
+    return NULL;
+}
+
+/* Anahtar varsa yapragini gunceller, yoksa kovanin basina ekler */
+void hashEkle(const char *ad, Dugum *yaprak)
+{
+    char anahtar[MAKS_SATIR];
+    sadelestir(ad, anahtar, sizeof(anahtar));
+    unsigned kova = hashHesapla(anahtar);
+    for (Kayit *k = kovalar[kova]; k != NULL; k = k->sonraki)
+    {
+        if (strcmp(k->anahtar, anahtar) == 0)
+        {
+            k->yaprak = yaprak;
+            return;
+        }
+    }
+    Kayit *yeni = malloc(sizeof(Kayit));
+    yeni->anahtar = malloc(strlen(anahtar) + 1);
+    strcpy(yeni->anahtar, anahtar);
+    yeni->yaprak = yaprak;
+    yeni->sonraki = kovalar[kova];
+    kovalar[kova] = yeni;
+}
+
+/* Agactaki tum yapraklari tabloya koy */
+void hashDoldur(Dugum *d)
+{
+    if (yaprakMi(d))
+    {
+        hashEkle(d->metin, d);
+        return;
+    }
+    hashDoldur(d->evet);
+    hashDoldur(d->hayir);
+}
+
+void hashSil()
+{
+    for (int i = 0; i < KOVA_SAYISI; i++)
+    {
+        while (kovalar[i] != NULL)
+        {
+            Kayit *sonraki = kovalar[i]->sonraki;
+            free(kovalar[i]->anahtar);
+            free(kovalar[i]);
+            kovalar[i] = sonraki;
+        }
+    }
+}
+
 /* ---------- Kalici hafiza ---------- */
 
 #define HAFIZA_DOSYASI "akil.txt"
@@ -401,6 +484,10 @@ void yapragiBol(Dugum *yaprak, const char *soru, const char *yeniHayvan, int yen
     strcpy(yaprak->metin, soru);
     yaprak->evet = yeniIcinCevap ? yeni : eski;
     yaprak->hayir = yeniIcinCevap ? eski : yeni;
+
+    /* Eski hayvanin yapragi artik baska bir dugum: tablo da guncellenmeli */
+    hashEkle(eski->metin, eski);
+    hashEkle(yeni->metin, yeni);
 }
 
 /* Tum cevaplar alinmadan agaca dokunulmaz: yarida kesilirse bilgi bozulmaz.
@@ -411,6 +498,12 @@ int yenisiniOgren(Dugum *kok, Dugum *yaprak)
 
     if (!metinSor("Peki hangi hayvandı?", hayvan, sizeof(hayvan)))
         return 0;
+
+    if (hashBul(hayvan) != NULL)
+    {
+        printf("\n\x1b[1;93mAma ben %s biliyorum!\x1b[0m Ağaca ikinci kez eklemiyorum.\n", hayvan);
+        return 1;
+    }
 
     snprintf(metin, sizeof(metin), "%s ile %s arasındaki farkı soran bir evet/hayır sorusu yaz:",
              hayvan, yaprak->metin);
@@ -489,6 +582,7 @@ int main()
         Kaynak kaynak = {baslangicBilgisi, 0, NULL};
         kok = agacOku(&kaynak);
     }
+    hashDoldur(kok);
     printf("%d hayvan biliyorum.\n", yaprakSay(kok));
 
     while (elOyna(kok))
@@ -498,6 +592,7 @@ int main()
             break;
     }
 
+    hashSil();
     agacSil(kok);
     fflush(stdout);
     return 0;
