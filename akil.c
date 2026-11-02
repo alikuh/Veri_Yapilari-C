@@ -324,6 +324,56 @@ void yolYaz(Yigin *yol, const char *sonuc)
     printf("  %*s\x1b[1;93m%s\x1b[0m\n", yol->tepe * 2, "", sonuc);
 }
 
+/* ---------- Kalici hafiza ---------- */
+
+#define HAFIZA_DOSYASI "akil.txt"
+#define GECICI_DOSYA "akil.txt.tmp"
+
+/* agacOku'nun tersi: once dugum, sonra evet dali, sonra hayir dali */
+void agacYaz(Dugum *d, FILE *dosya)
+{
+    fprintf(dosya, "%c|%s\n", yaprakMi(d) ? 'C' : 'S', d->metin);
+    if (!yaprakMi(d))
+    {
+        agacYaz(d->evet, dosya);
+        agacYaz(d->hayir, dosya);
+    }
+}
+
+/* Once gecici dosyaya yaz, sonra degistir: yarida kesilirse eski hafiza bozulmaz */
+int hafizayaYaz(Dugum *kok)
+{
+    FILE *dosya = fopen(GECICI_DOSYA, "w");
+    if (dosya == NULL)
+        return 0;
+    agacYaz(kok, dosya);
+    int hatasiz = !ferror(dosya);
+    if (fclose(dosya) != 0)
+        hatasiz = 0;
+    if (!hatasiz)
+    {
+        remove(GECICI_DOSYA);
+        return 0;
+    }
+#ifdef _WIN32
+    return MoveFileExA(GECICI_DOSYA, HAFIZA_DOSYASI, MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+    return rename(GECICI_DOSYA, HAFIZA_DOSYASI) == 0;
+#endif
+}
+
+/* Dosya yoksa ya da okunamazsa NULL doner */
+Dugum *hafizadanOku()
+{
+    FILE *dosya = fopen(HAFIZA_DOSYASI, "r");
+    if (dosya == NULL)
+        return NULL;
+    Kaynak kaynak = {NULL, 0, dosya};
+    Dugum *kok = agacOku(&kaynak);
+    fclose(dosya);
+    return kok;
+}
+
 /* ---------- Ogrenme ---------- */
 
 /* Bos olmayan bir metin ister. Giris bittiyse 0 doner. */
@@ -355,7 +405,7 @@ void yapragiBol(Dugum *yaprak, const char *soru, const char *yeniHayvan, int yen
 
 /* Tum cevaplar alinmadan agaca dokunulmaz: yarida kesilirse bilgi bozulmaz.
    Giris bittiyse 0 doner. */
-int yenisiniOgren(Dugum *yaprak)
+int yenisiniOgren(Dugum *kok, Dugum *yaprak)
 {
     char hayvan[MAKS_SATIR], soru[MAKS_SATIR], metin[MAKS_SATIR * 2 + 64];
 
@@ -374,6 +424,8 @@ int yenisiniOgren(Dugum *yaprak)
 
     yapragiBol(yaprak, soru, hayvan, cevap);
     printf("\n\x1b[1;92mÖğrendim!\x1b[0m Artık %s de biliyorum.\n", hayvan);
+    if (!hafizayaYaz(kok))
+        printf("\x1b[1;91mDikkat:\x1b[0m %s dosyasına yazamadım, program kapanınca bunu unuturum.\n", HAFIZA_DOSYASI);
     return 1;
 }
 
@@ -416,7 +468,7 @@ int elOyna(Dugum *kok)
     else
     {
         printf("\n\x1b[1;91mBilemedim.\x1b[0m Bana öğretir misin?\n\n");
-        if (!yenisiniOgren(d))
+        if (!yenisiniOgren(kok, d))
         {
             yiginYoket(&yol);
             return 0;
@@ -431,8 +483,12 @@ int main()
     terminalHazirla();
     printf("\x1b[1;97mAkıl Okuyucu\x1b[0m\n");
 
-    Kaynak kaynak = {baslangicBilgisi, 0, NULL};
-    Dugum *kok = agacOku(&kaynak);
+    Dugum *kok = hafizadanOku();
+    if (kok == NULL)
+    {
+        Kaynak kaynak = {baslangicBilgisi, 0, NULL};
+        kok = agacOku(&kaynak);
+    }
     printf("%d hayvan biliyorum.\n", yaprakSay(kok));
 
     while (elOyna(kok))

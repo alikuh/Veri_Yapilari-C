@@ -4,3 +4,7 @@
 *.obj
 *.pdb
 *.ilk
+
+# Akil Okuyucu programinin ogrendikleri
+akil.txt
+akil.txt.tmp
