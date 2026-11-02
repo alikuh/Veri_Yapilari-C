@@ -96,3 +96,26 @@ Renkler için 24 bit (truecolor) destekli bir terminal gerekir. VS Code terminal
 | Dairesel kuyruk | Işığın yayılması, en karanlık noktanın bulunması |
 | Bağlı liste | Fenerler |
 | Sıralı dizi (`qsort`) | Kruskal'ın tünel adayları |
+
+## akil.c – Akıl Okuyucu 🧠
+
+Seninle konuşan bir program. Aklından bir hayvan tutarsın, evet/hayır sorularıyla tahmin eder:
+
+1. Bilirse nasıl düşündüğünü adım adım gösterir.
+2. Yanılırsa hayvanın adını ve onu ayıran bir soruyu sana sorar, **öğrenir** ve unutmaz.
+3. Zaten bildiği bir hayvanı söylersen hangi soruda çeliştiğini bulup seni yakalar.
+
+```
+gcc -Wall -O2 akil.c -o akil.exe
+.\akil.exe            # oyna
+.\akil.exe agac       # bildiklerini ağaç olarak göster
+.\akil.exe sifirla    # öğrendiklerini unut (onay ister)
+```
+
+Öğrenilenler çalıştırılan klasördeki `akil.txt` dosyasında durur ve repoya gönderilmez. Dosya bozulursa `akil.txt.bozuk` olarak yedeklenir.
+
+| Veri yapısı | Nerede |
+|---|---|
+| İkili karar ağacı | Sorular iç düğüm, hayvanlar yaprak; preorder ile dosyaya yazılır |
+| Yığın | Sorulan soruların yolu, çelişki bulan DFS |
+| Hash tablosu (zincirleme) | Yazım farkına rağmen bilinen hayvanı `O(1)` bulma |
