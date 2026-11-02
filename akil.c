@@ -16,6 +16,10 @@
 #ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
 #define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
 #endif
+#define bekle(ms) Sleep(ms)
+#else
+#include <unistd.h>
+#define bekle(ms) usleep((ms) * 1000)
 #endif
 
 #define MAKS_SATIR 256
@@ -34,6 +38,35 @@ void terminalHazirla()
     SetConsoleOutputCP(CP_UTF8);
 #endif
     setvbuf(stdout, NULL, _IOFBF, 1 << 16);
+}
+
+/* Metni daktilo gibi harf harf yaz. Devam baytlari (10xxxxxx) bir onceki harfe
+   ait oldugu icin onlardan sonra beklenmez: Turkce harfler ortadan bolunmez. */
+void daktilo(const char *metin, int gecikme)
+{
+    for (const unsigned char *p = (const unsigned char *)metin; *p; p++)
+    {
+        putchar(*p);
+        if ((p[1] & 0xC0) != 0x80)
+        {
+            fflush(stdout);
+            bekle(gecikme);
+        }
+    }
+}
+
+void dusun()
+{
+    printf("\n\x1b[2m");
+    daktilo("Hmm", 120);
+    for (int i = 0; i < 3; i++)
+    {
+        putchar('.');
+        fflush(stdout);
+        bekle(350);
+    }
+    printf("\x1b[0m\n\n");
+    fflush(stdout);
 }
 
 /* Satir sonu ve bastaki/sondaki bosluklari at */
@@ -580,7 +613,9 @@ int yenisiniOgren(Dugum *kok, Dugum *yaprak, Yigin *yol)
 /* Tek el. Giris bittiyse 0, oyun devam edebilirse 1 doner. */
 int elOyna(Dugum *kok)
 {
-    printf("\n\x1b[1;97mAklından bir hayvan tut.\x1b[0m Hazır olunca sorulara cevap ver.\n\n");
+    printf("\n\x1b[1;97m");
+    daktilo("Aklından bir hayvan tut.", 25);
+    printf("\x1b[0m Hazır olunca sorulara cevap ver.\n\n");
 
     Yigin yol;
     yiginOlustur(&yol);
@@ -598,7 +633,9 @@ int elOyna(Dugum *kok)
         d = cevap ? d->evet : d->hayir;
     }
 
-    char tahmin[MAKS_SATIR + 16];
+    dusun();
+
+    char tahmin[MAKS_SATIR + 32];
     snprintf(tahmin, sizeof(tahmin), "Tuttuğun hayvan: %s, doğru mu?", d->metin);
     int dogru = evetHayirSor(tahmin);
     if (dogru < 0)
@@ -608,7 +645,9 @@ int elOyna(Dugum *kok)
     }
     if (dogru)
     {
-        printf("\n\x1b[1;92mBildim!\x1b[0m Şöyle düşündüm:\n\n");
+        printf("\n\x1b[1;92m");
+        daktilo("Bildim!", 60);
+        printf("\x1b[0m Şöyle düşündüm:\n\n");
         yolYaz(&yol, d->metin);
     }
     else
@@ -627,7 +666,9 @@ int elOyna(Dugum *kok)
 int main()
 {
     terminalHazirla();
-    printf("\x1b[1;97mAkıl Okuyucu\x1b[0m\n");
+    printf("\x1b[1;95m");
+    daktilo("Akıl Okuyucu", 60);
+    printf("\x1b[0m\n");
 
     Dugum *kok = hafizadanOku();
     if (kok == NULL)
