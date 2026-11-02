@@ -208,14 +208,110 @@ int yaprakSay(Dugum *d)
     return yaprakSay(d->evet) + yaprakSay(d->hayir);
 }
 
+/* ---------- Metin sadelestirme ---------- */
+
+/* Kucuk harfe indirir, Turkce harfleri ASCII'ye cevirir, harf/rakam disini atar:
+   "Kutup Ayısı!" -> "kutupayisi". Boylece yazim farklari ayni sayilir. */
+void sadelestir(const char *girdi, char *cikti, int boyut)
+{
+    static const struct
+    {
+        unsigned char b1, b2;
+        char harf;
+    } turkce[] = {
+        {0xC3, 0xA7, 'c'}, {0xC3, 0x87, 'c'}, {0xC3, 0xB6, 'o'}, {0xC3, 0x96, 'o'},
+        {0xC3, 0xBC, 'u'}, {0xC3, 0x9C, 'u'}, {0xC4, 0x9F, 'g'}, {0xC4, 0x9E, 'g'},
+        {0xC4, 0xB1, 'i'}, {0xC4, 0xB0, 'i'}, {0xC5, 0x9F, 's'}, {0xC5, 0x9E, 's'},
+    };
+
+    const unsigned char *p = (const unsigned char *)girdi;
+    int n = 0;
+    while (*p && n < boyut - 1)
+    {
+        int bulundu = 0;
+        for (int i = 0; i < (int)(sizeof(turkce) / sizeof(turkce[0])); i++)
+        {
+            if (p[0] == turkce[i].b1 && p[1] == turkce[i].b2)
+            {
+                cikti[n++] = turkce[i].harf;
+                p += 2;
+                bulundu = 1;
+                break;
+            }
+        }
+        if (bulundu)
+            continue;
+
+        if (*p >= 'A' && *p <= 'Z')
+            cikti[n++] = (char)(*p + 32);
+        else if ((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p >= 0x80)
+            cikti[n++] = (char)*p;
+        p++;
+    }
+    cikti[n] = '\0';
+}
+
+/* Evet icin 1, hayir icin 0, giris bittiyse -1 doner; anlasilmazsa tekrar sorar */
+int evetHayirSor(const char *soru)
+{
+    char satir[MAKS_SATIR], sade[MAKS_SATIR];
+    while (1)
+    {
+        printf("\x1b[1;96m%s\x1b[0m \x1b[2m(e/h)\x1b[0m ", soru);
+        if (!satirOku(satir, sizeof(satir)))
+            return -1;
+        sadelestir(satir, sade, sizeof(sade));
+        if (strcmp(sade, "e") == 0 || strcmp(sade, "evet") == 0)
+            return 1;
+        if (strcmp(sade, "h") == 0 || strcmp(sade, "hayir") == 0)
+            return 0;
+        printf("\x1b[2mSadece e ya da h yaz lütfen.\x1b[0m\n");
+    }
+}
+
+/* ---------- Oyun ---------- */
+
+/* Tek el. Giris bittiyse 0, oyun devam edebilirse 1 doner. */
+int elOyna(Dugum *kok)
+{
+    printf("\n\x1b[1;97mAklından bir hayvan tut.\x1b[0m Hazır olunca sorulara cevap ver.\n\n");
+
+    Dugum *d = kok;
+    while (!yaprakMi(d))
+    {
+        int cevap = evetHayirSor(d->metin);
+        if (cevap < 0)
+            return 0;
+        d = cevap ? d->evet : d->hayir;
+    }
+
+    char tahmin[MAKS_SATIR + 16];
+    snprintf(tahmin, sizeof(tahmin), "Tuttuğun hayvan: %s, doğru mu?", d->metin);
+    int dogru = evetHayirSor(tahmin);
+    if (dogru < 0)
+        return 0;
+    if (dogru)
+        printf("\n\x1b[1;92mBildim!\x1b[0m\n");
+    else
+        printf("\n\x1b[1;91mBilemedim.\x1b[0m\n");
+    return 1;
+}
+
 int main()
 {
     terminalHazirla();
-    printf("\x1b[1;97mAkıl Okuyucu\x1b[0m\n\n");
+    printf("\x1b[1;97mAkıl Okuyucu\x1b[0m\n");
 
     Kaynak kaynak = {baslangicBilgisi, 0, NULL};
     Dugum *kok = agacOku(&kaynak);
     printf("%d hayvan biliyorum.\n", yaprakSay(kok));
+
+    while (elOyna(kok))
+    {
+        int tekrar = evetHayirSor("\nBir daha oynayalım mı?");
+        if (tekrar != 1)
+            break;
+    }
 
     agacSil(kok);
     fflush(stdout);
