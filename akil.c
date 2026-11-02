@@ -3,8 +3,9 @@
  *
  * Aklindan bir hayvan tut; program evet/hayir sorulariyla tahmin eder.
  * Yanilirsa senden ogrenir ve ogrendigini unutmaz.
- * Derle:  gcc -Wall -O2 akil.c -o akil.exe
+ * Derle:  gcc -Wall -O2 akil.c -o akil.exe   (Linux'ta sona -lm ekle)
  * Calistir: .\akil.exe           (oyna)
+ *           .\akil.exe egit      (hayvanlar.csv ile ID3 karar agaci egit)
  *           .\akil.exe agac      (bildiklerini agac olarak goster)
  *           .\akil.exe sifirla   (ogrendiklerini unut, onay ister)
  */
@@ -12,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -465,6 +467,7 @@ void hashSil()
 #define HAFIZA_DOSYASI "akil.txt"
 #define GECICI_DOSYA "akil.txt.tmp"
 #define YEDEK_DOSYA "akil.txt.bozuk"
+#define ONCEKI_DOSYA "akil.txt.onceki"
 
 /* agacOku'nun tersi: once dugum, sonra evet dali, sonra hayir dali */
 void agacYaz(Dugum *d, FILE *dosya)
@@ -798,12 +801,405 @@ void agacRaporu(Dugum *kok)
            hayvan, hayvan - 1, (double)toplam / hayvan, enDerin);
 }
 
+/* ---------- Veri seti ----------
+ * CSV: ilk satir "hayvan,soru1,soru2,...", diger satirlar "ad,e,h,...".
+ */
+
+#define MAKS_VERI 512
+#define MAKS_OZELLIK 64
+#define MAKS_CSV_SATIR 16384
+
+typedef struct
+{
+    char *etiket;
+    char deger[MAKS_OZELLIK]; /* her soru icin 1 = evet, 0 = hayir */
+} VeriSatiri;
+
+VeriSatiri veri[MAKS_VERI];
+int veriSayisi = 0, ozellikSayisi = 0;
+char *ozellikler[MAKS_OZELLIK];
+
+char *metinKopyala(const char *s)
+{
+    char *kopya = malloc(strlen(s) + 1);
+    strcpy(kopya, s);
+    return kopya;
+}
+
+/* Satiri virgullerden boler; bos alanlari da sayar. Donus: alan sayisi */
+int alanlaraBol(char *satir, char **alanlar, int enFazla)
+{
+    int n = 0;
+    char *p = satir;
+    while (n < enFazla)
+    {
+        char *virgul = strchr(p, ',');
+        if (virgul != NULL)
+            *virgul = '\0';
+        kirp(p);
+        alanlar[n++] = p;
+        if (virgul == NULL)
+            return n;
+        p = virgul + 1;
+    }
+    return n + 1; /* sinir asildi: cagiran sutun sayisi hatasi olarak gorur */
+}
+
+/* Hatali veride satir numarasiyla uyarir ve 0 doner */
+int veriOku(const char *yol)
+{
+    FILE *dosya = fopen(yol, "r");
+    if (dosya == NULL)
+    {
+        printf("\x1b[1;91m%s açılamadı.\x1b[0m\n", yol);
+        return 0;
+    }
+
+    static char satir[MAKS_CSV_SATIR];
+    char *alanlar[MAKS_OZELLIK + 2];
+    char sade[MAKS_SATIR];
+    int satirNo = 0, hatasiz = 1;
+
+    while (hatasiz && fgets(satir, sizeof(satir), dosya) != NULL)
+    {
+        satirNo++;
+        char *bas = satir;
+        if (satirNo == 1 && strncmp(bas, "\xEF\xBB\xBF", 3) == 0)
+            bas += 3; /* bazi editorlerin ekledigi UTF-8 imzasi */
+        kirp(bas);
+        if (bas[0] == '\0')
+            continue;
+
+        int n = alanlaraBol(bas, alanlar, MAKS_OZELLIK + 1);
+        if (satirNo == 1)
+        {
+            if (n < 2 || n > MAKS_OZELLIK + 1)
+            {
+                printf("\x1b[1;91mBaşlık satırı:\x1b[0m 1 ile %d arasında soru olmalı.\n", MAKS_OZELLIK);
+                hatasiz = 0;
+                break;
+            }
+            ozellikSayisi = n - 1;
+            for (int i = 0; i < ozellikSayisi; i++)
+            {
+                /* Hafiza dosyasi satiri bu uzunlugu asarsa geri okunamaz */
+                if (alanlar[i + 1][0] == '\0' || strlen(alanlar[i + 1]) >= MAKS_SATIR)
+                {
+                    printf("\x1b[1;91mBaşlık satırı:\x1b[0m %d. soru boş ya da çok uzun.\n", i + 1);
+                    hatasiz = 0;
+                }
+                ozellikler[i] = metinKopyala(alanlar[i + 1]);
+            }
+            continue;
+        }
+
+        if (n != ozellikSayisi + 1)
+        {
+            printf("\x1b[1;91mSatır %d:\x1b[0m %d sütun bekliyordum, %d buldum.\n", satirNo, ozellikSayisi + 1, n);
+            hatasiz = 0;
+            break;
+        }
+        if (veriSayisi == MAKS_VERI)
+        {
+            printf("\x1b[1;91mSatır %d:\x1b[0m en fazla %d satır okuyabilirim.\n", satirNo, MAKS_VERI);
+            hatasiz = 0;
+            break;
+        }
+        sadelestir(alanlar[0], sade, sizeof(sade));
+        if (sade[0] == '\0' || strlen(alanlar[0]) >= MAKS_SATIR)
+        {
+            printf("\x1b[1;91mSatır %d:\x1b[0m hayvan adı boş ya da çok uzun.\n", satirNo);
+            hatasiz = 0;
+            break;
+        }
+
+        VeriSatiri *v = &veri[veriSayisi];
+        for (int i = 0; i < ozellikSayisi && hatasiz; i++)
+        {
+            sadelestir(alanlar[i + 1], sade, sizeof(sade));
+            if (strcmp(sade, "e") == 0 || strcmp(sade, "evet") == 0)
+                v->deger[i] = 1;
+            else if (strcmp(sade, "h") == 0 || strcmp(sade, "hayir") == 0)
+                v->deger[i] = 0;
+            else
+            {
+                printf("\x1b[1;91mSatır %d:\x1b[0m \"%s\" sorusunun değeri e ya da h olmalı.\n", satirNo, ozellikler[i]);
+                hatasiz = 0;
+            }
+        }
+        if (hatasiz)
+        {
+            v->etiket = metinKopyala(alanlar[0]);
+            veriSayisi++;
+        }
+    }
+    fclose(dosya);
+
+    if (hatasiz && veriSayisi == 0)
+    {
+        printf("\x1b[1;91m%s içinde veri yok.\x1b[0m\n", yol);
+        hatasiz = 0;
+    }
+    return hatasiz;
+}
+
+void veriSil()
+{
+    for (int i = 0; i < veriSayisi; i++)
+        free(veri[i].etiket);
+    for (int i = 0; i < ozellikSayisi; i++)
+        free(ozellikler[i]);
+    veriSayisi = ozellikSayisi = 0;
+}
+
+/* ---------- Egitim: ID3 karar agaci ----------
+ * Entropi, bir grubun ne kadar karisik oldugunu olcer. Her adimda entropiyi en
+ * cok dusuren (bilgi kazanci en yuksek) soru secilir, veri ikiye bolunur.
+ */
+
+int ozellikKullanildi[MAKS_OZELLIK];
+int ayrilamayanSayisi = 0;
+
+double entropi(int *satirlar, int n)
+{
+    double h = 0;
+    for (int i = 0; i < n; i++)
+    {
+        /* Her etiketi yalniz ilk gorundugu yerde say */
+        int ilk = 1, adet = 0;
+        for (int j = 0; j < n; j++)
+        {
+            if (strcmp(veri[satirlar[i]].etiket, veri[satirlar[j]].etiket) == 0)
+            {
+                if (j < i)
+                    ilk = 0;
+                adet++;
+            }
+        }
+        if (ilk)
+        {
+            double p = (double)adet / n;
+            h -= p * log2(p);
+        }
+    }
+    return h;
+}
+
+/* Satirlari soruya gore ayirir. Soru grubu bolmuyorsa -1 doner, yoksa kazanci. */
+double bilgiKazanci(int *satirlar, int n, int ozellik, int *evetler, int *hayirlar, int *evetAdet)
+{
+    int e = 0, h = 0;
+    for (int i = 0; i < n; i++)
+    {
+        if (veri[satirlar[i]].deger[ozellik])
+            evetler[e++] = satirlar[i];
+        else
+            hayirlar[h++] = satirlar[i];
+    }
+    *evetAdet = e;
+    if (e == 0 || h == 0)
+        return -1;
+    return entropi(satirlar, n) - ((double)e / n * entropi(evetler, e) + (double)h / n * entropi(hayirlar, h));
+}
+
+Dugum *agacEgit(int *satirlar, int n)
+{
+    /* Hepsi ayni hayvansa yaprak */
+    int hepsiAyni = 1;
+    for (int i = 1; i < n && hepsiAyni; i++)
+        hepsiAyni = strcmp(veri[satirlar[0]].etiket, veri[satirlar[i]].etiket) == 0;
+    if (hepsiAyni)
+        return dugumOlustur(veri[satirlar[0]].etiket, NULL, NULL);
+
+    int *evetler = malloc(n * sizeof(int));
+    int *hayirlar = malloc(n * sizeof(int));
+
+    int enIyi = -1, evetAdet = 0;
+    double enIyiKazanc = -1;
+    for (int f = 0; f < ozellikSayisi; f++)
+    {
+        double kazanc = bilgiKazanci(satirlar, n, f, evetler, hayirlar, &evetAdet);
+        if (kazanc > enIyiKazanc + 1e-12)
+        {
+            enIyiKazanc = kazanc;
+            enIyi = f;
+        }
+    }
+
+    Dugum *d;
+    if (enIyi < 0)
+    {
+        /* Hicbir soru bunlari ayirmiyor: veri setinde yeni bir soru gerekli */
+        printf("\x1b[1;93mAyıramadım:\x1b[0m");
+        for (int i = 0; i < n; i++)
+            printf(" %s", veri[satirlar[i]].etiket);
+        printf(" (bunların bütün cevapları aynı, ilki kaldı)\n");
+        ayrilamayanSayisi += n - 1;
+        d = dugumOlustur(veri[satirlar[0]].etiket, NULL, NULL);
+    }
+    else
+    {
+        ozellikKullanildi[enIyi] = 1;
+        bilgiKazanci(satirlar, n, enIyi, evetler, hayirlar, &evetAdet);
+        int hayirAdet = n - evetAdet;
+        Dugum *evetDali = agacEgit(evetler, evetAdet);
+        Dugum *hayirDali = agacEgit(hayirlar, hayirAdet);
+        d = dugumOlustur(ozellikler[enIyi], evetDali, hayirDali);
+    }
+
+    free(evetler);
+    free(hayirlar);
+    return d;
+}
+
+/* Agacin, egitildigi veride kac satiri dogru buldugunu sayar */
+int dogruSay(Dugum *kok)
+{
+    int dogru = 0;
+    for (int i = 0; i < veriSayisi; i++)
+    {
+        Dugum *d = kok;
+        while (!yaprakMi(d))
+        {
+            int cevap = 0;
+            for (int f = 0; f < ozellikSayisi; f++)
+                if (strcmp(ozellikler[f], d->metin) == 0)
+                    cevap = veri[i].deger[f];
+            d = cevap ? d->evet : d->hayir;
+        }
+        if (strcmp(d->metin, veri[i].etiket) == 0)
+            dogru++;
+    }
+    return dogru;
+}
+
+/* Ilk sorunun nasil secildigini gosterir: en yuksek kazancli 5 soru */
+void kazancTablosuYaz(int *satirlar)
+{
+    int *evetler = malloc(veriSayisi * sizeof(int));
+    int *hayirlar = malloc(veriSayisi * sizeof(int));
+    double kazanclar[MAKS_OZELLIK];
+    char yazildi[MAKS_OZELLIK] = {0};
+    int evetAdet;
+
+    for (int f = 0; f < ozellikSayisi; f++)
+        kazanclar[f] = bilgiKazanci(satirlar, veriSayisi, f, evetler, hayirlar, &evetAdet);
+
+    printf("\x1b[1;97mİlk soru için bilgi kazançları\x1b[0m (toplam belirsizlik: %.2f bit)\n\n", entropi(satirlar, veriSayisi));
+    for (int sira = 0; sira < 5 && sira < ozellikSayisi; sira++)
+    {
+        int enIyi = -1;
+        for (int f = 0; f < ozellikSayisi; f++)
+            if (!yazildi[f] && (enIyi < 0 || kazanclar[f] > kazanclar[enIyi] + 1e-12))
+                enIyi = f;
+        yazildi[enIyi] = 1;
+        printf("  %.3f bit  %s\n", kazanclar[enIyi] < 0 ? 0.0 : kazanclar[enIyi], ozellikler[enIyi]);
+    }
+    printf("\n");
+    free(evetler);
+    free(hayirlar);
+}
+
+/* Mevcut hafizayi akil.txt.onceki olarak saklar */
+int hafizayiYedekle()
+{
+    FILE *kaynak = fopen(HAFIZA_DOSYASI, "rb");
+    if (kaynak == NULL)
+        return 1; /* yedeklenecek bir sey yok */
+    FILE *hedef = fopen(ONCEKI_DOSYA, "wb");
+    if (hedef == NULL)
+    {
+        fclose(kaynak);
+        return 0;
+    }
+    char tampon[4096];
+    size_t n;
+    int hatasiz = 1;
+    while ((n = fread(tampon, 1, sizeof(tampon), kaynak)) > 0)
+        if (fwrite(tampon, 1, n, hedef) != n)
+            hatasiz = 0;
+    fclose(kaynak);
+    if (fclose(hedef) != 0)
+        hatasiz = 0;
+    return hatasiz;
+}
+
+/* Basarili olursa 0, aksi halde 1 doner. Onay ve yedek olmadan hafizaya dokunmaz. */
+int egit(const char *yol)
+{
+    if (!veriOku(yol))
+    {
+        veriSil();
+        return 1;
+    }
+
+    FILE *varMi = fopen(HAFIZA_DOSYASI, "r");
+    if (varMi != NULL)
+    {
+        fclose(varMi);
+        printf("Oyunda öğrettiklerin bu eğitimde kaybolur (veri setinde değilse), eskisini %s olarak saklarım.\n", ONCEKI_DOSYA);
+        if (evetHayirSor("Eğitilen ağaç hafızanın yerine geçsin mi?") != 1)
+        {
+            printf("Tamam, hafızaya dokunmadım.\n");
+            veriSil();
+            return 1;
+        }
+        if (!hafizayiYedekle())
+        {
+            printf("\x1b[1;91mYedek alınamadı, hafızaya dokunmadım.\x1b[0m\n");
+            veriSil();
+            return 1;
+        }
+    }
+
+    printf("\n%d satır, %d soru okundu.\n\n", veriSayisi, ozellikSayisi);
+
+    int satirlar[MAKS_VERI];
+    for (int i = 0; i < veriSayisi; i++)
+        satirlar[i] = i;
+    kazancTablosuYaz(satirlar);
+
+    Dugum *kok = agacEgit(satirlar, veriSayisi);
+    agacRaporu(kok);
+
+    int kullanilan = 0;
+    for (int f = 0; f < ozellikSayisi; f++)
+        kullanilan += ozellikKullanildi[f];
+    int dogru = dogruSay(kok);
+    printf("Veri setindeki %d sorudan %d tanesi yetti, %d tanesi hiç gerekmedi.\n",
+           ozellikSayisi, kullanilan, ozellikSayisi - kullanilan);
+    printf("Eğitim verisinde başarı: %d/%d. Teorik alt sınır: ortalama %.1f soru.\n",
+           dogru, veriSayisi, log2(veriSayisi));
+
+    int sonuc = 0;
+    if (hafizayaYaz(kok))
+    {
+        printf("\n\x1b[1;92mEğitim bitti.\x1b[0m Ağaç %s dosyasına yazıldı.\n", HAFIZA_DOSYASI);
+    }
+    else
+    {
+        printf("\n\x1b[1;91m%s dosyasına yazılamadı.\x1b[0m\n", HAFIZA_DOSYASI);
+        sonuc = 1;
+    }
+
+    agacSil(kok);
+    veriSil();
+    return sonuc;
+}
+
 int main(int argc, char *argv[])
 {
     terminalHazirla();
     printf("\x1b[1;95m");
     daktilo("Akıl Okuyucu", 60);
     printf("\x1b[0m\n");
+
+    if (argc > 1 && strcmp(argv[1], "egit") == 0)
+    {
+        int sonuc = egit(argc > 2 ? argv[2] : "hayvanlar.csv");
+        fflush(stdout);
+        return sonuc;
+    }
 
     if (argc > 1 && strcmp(argv[1], "sifirla") == 0)
     {
