@@ -4,7 +4,8 @@
  * Aklindan bir hayvan tut; program evet/hayir sorulariyla tahmin eder.
  * Yanilirsa senden ogrenir ve ogrendigini unutmaz.
  * Derle:  gcc -Wall -O2 akil.c -o akil.exe
- * Calistir: .\akil.exe
+ * Calistir: .\akil.exe           (oyna)
+ *           .\akil.exe agac      (bildiklerini agac olarak goster)
  */
 
 #include <stdio.h>
@@ -663,7 +664,66 @@ int elOyna(Dugum *kok)
     return 1;
 }
 
-int main()
+/* ---------- Agacin gosterilmesi ---------- */
+
+#define DIKEY "\xE2\x94\x82   " /* "│   " */
+#define BOS "    "
+
+/* yon: 0 = kok, 1 = evet cocugu (ustte), 2 = hayir cocugu (altta) */
+void agacCiz(Dugum *d, const char *onek, int yon)
+{
+    char yeniOnek[2048];
+
+    if (!yaprakMi(d))
+    {
+        snprintf(yeniOnek, sizeof(yeniOnek), "%s%s", onek, yon == 0 ? "" : yon == 2 ? DIKEY : BOS);
+        agacCiz(d->evet, yeniOnek, 1);
+    }
+
+    printf("\x1b[2m%s", onek);
+    if (yon == 1)
+        printf("\xE2\x94\x8C\xE2\x94\x80\x1b[0;92mE\x1b[0;2m "); /* ┌─E */
+    else if (yon == 2)
+        printf("\xE2\x94\x94\xE2\x94\x80\x1b[0;91mH\x1b[0;2m "); /* └─H */
+    printf("\x1b[0m");
+
+    if (yaprakMi(d))
+        printf("\x1b[1;93m%s\x1b[0m\n", d->metin);
+    else
+        printf("\x1b[96m%s\x1b[0m\n", d->metin);
+
+    if (!yaprakMi(d))
+    {
+        snprintf(yeniOnek, sizeof(yeniOnek), "%s%s", onek, yon == 0 ? "" : yon == 1 ? DIKEY : BOS);
+        agacCiz(d->hayir, yeniOnek, 2);
+    }
+}
+
+/* En derin yapragin derinligini ve yaprak derinliklerinin toplamini bulur */
+void derinlikTopla(Dugum *d, int derinlik, int *enDerin, int *toplam)
+{
+    if (yaprakMi(d))
+    {
+        *toplam += derinlik;
+        if (derinlik > *enDerin)
+            *enDerin = derinlik;
+        return;
+    }
+    derinlikTopla(d->evet, derinlik + 1, enDerin, toplam);
+    derinlikTopla(d->hayir, derinlik + 1, enDerin, toplam);
+}
+
+void agacRaporu(Dugum *kok)
+{
+    int enDerin = 0, toplam = 0, hayvan = yaprakSay(kok);
+    derinlikTopla(kok, 0, &enDerin, &toplam);
+
+    agacCiz(kok, "", 0);
+    printf("\n\x1b[1;97m%d hayvan, %d soru.\x1b[0m Bir hayvanı bulmak ortalama %.1f, en fazla %d soru sürer.\n",
+           hayvan, hayvan - 1, (double)toplam / hayvan, enDerin);
+}
+
+int main(int argc, char *argv[])
 {
     terminalHazirla();
     printf("\x1b[1;95m");
@@ -677,6 +737,17 @@ int main()
         kok = agacOku(&kaynak);
     }
     hashDoldur(kok);
+
+    if (argc > 1 && strcmp(argv[1], "agac") == 0)
+    {
+        printf("\n");
+        agacRaporu(kok);
+        hashSil();
+        agacSil(kok);
+        fflush(stdout);
+        return 0;
+    }
+
     printf("%d hayvan biliyorum.\n", yaprakSay(kok));
 
     while (elOyna(kok))
