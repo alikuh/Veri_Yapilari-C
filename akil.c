@@ -6,6 +6,7 @@
  * Derle:  gcc -Wall -O2 akil.c -o akil.exe
  * Calistir: .\akil.exe           (oyna)
  *           .\akil.exe agac      (bildiklerini agac olarak goster)
+ *           .\akil.exe sifirla   (ogrendiklerini unut, onay ister)
  */
 
 #include <stdio.h>
@@ -209,11 +210,14 @@ int sonrakiSatir(Kaynak *k, char *tampon, int boyut)
     return 1;
 }
 
-/* Bozuk ya da eksik veride NULL doner */
-Dugum *agacOku(Kaynak *k)
+#define MAKS_DERINLIK 500
+
+/* Bozuk ya da eksik veride NULL doner. Derinlik siniri, bozuk bir dosyanin
+   ozyinelemeyi tasirip programi dusurmesini engeller. */
+Dugum *agacOku(Kaynak *k, int derinlik)
 {
     char satir[MAKS_SATIR + 8];
-    if (!sonrakiSatir(k, satir, sizeof(satir)))
+    if (derinlik > MAKS_DERINLIK || !sonrakiSatir(k, satir, sizeof(satir)))
         return NULL;
     if (strlen(satir) < 3 || satir[1] != '|')
         return NULL;
@@ -223,10 +227,10 @@ Dugum *agacOku(Kaynak *k)
     if (satir[0] != 'S')
         return NULL;
 
-    Dugum *evet = agacOku(k);
+    Dugum *evet = agacOku(k, derinlik + 1);
     if (evet == NULL)
         return NULL;
-    Dugum *hayir = agacOku(k);
+    Dugum *hayir = agacOku(k, derinlik + 1);
     if (hayir == NULL)
     {
         agacSil(evet);
@@ -445,6 +449,7 @@ void hashSil()
 
 #define HAFIZA_DOSYASI "akil.txt"
 #define GECICI_DOSYA "akil.txt.tmp"
+#define YEDEK_DOSYA "akil.txt.bozuk"
 
 /* agacOku'nun tersi: once dugum, sonra evet dali, sonra hayir dali */
 void agacYaz(Dugum *d, FILE *dosya)
@@ -479,16 +484,58 @@ int hafizayaYaz(Dugum *kok)
 #endif
 }
 
-/* Dosya yoksa ya da okunamazsa NULL doner */
+/* Dosya yoksa NULL doner. Bozuksa ogrenilenler kaybolmasin diye yedeklenir,
+   kullanici uyarilir ve yine NULL doner. */
 Dugum *hafizadanOku()
 {
     FILE *dosya = fopen(HAFIZA_DOSYASI, "r");
     if (dosya == NULL)
         return NULL;
+
     Kaynak kaynak = {NULL, 0, dosya};
-    Dugum *kok = agacOku(&kaynak);
+    Dugum *kok = agacOku(&kaynak, 0);
+
+    /* Agac bittikten sonra hala satir varsa dosya saglam degildir */
+    char fazla[MAKS_SATIR + 8];
+    if (kok != NULL && sonrakiSatir(&kaynak, fazla, sizeof(fazla)))
+    {
+        agacSil(kok);
+        kok = NULL;
+    }
     fclose(dosya);
+
+    if (kok == NULL)
+    {
+        remove(YEDEK_DOSYA);
+        if (rename(HAFIZA_DOSYASI, YEDEK_DOSYA) == 0)
+            printf("\x1b[1;91mDikkat:\x1b[0m %s bozuk, %s olarak yedekledim ve baştan başlıyorum.\n",
+                   HAFIZA_DOSYASI, YEDEK_DOSYA);
+        else
+            printf("\x1b[1;91mDikkat:\x1b[0m %s bozuk ve yedekleyemedim.\n", HAFIZA_DOSYASI);
+    }
     return kok;
+}
+
+/* Ogrenilenleri siler; onay almadan hicbir sey yapmaz */
+void hafizayiSifirla()
+{
+    FILE *dosya = fopen(HAFIZA_DOSYASI, "r");
+    if (dosya == NULL)
+    {
+        printf("Silinecek bir şey yok, henüz bir şey öğrenmedim.\n");
+        return;
+    }
+    fclose(dosya);
+
+    if (evetHayirSor("Öğrendiğim her şeyi unutayım mı?") != 1)
+    {
+        printf("Tamam, hiçbir şey silmedim.\n");
+        return;
+    }
+    if (remove(HAFIZA_DOSYASI) == 0)
+        printf("Her şeyi unuttum. Baştan başlıyoruz.\n");
+    else
+        printf("\x1b[1;91m%s silinemedi.\x1b[0m\n", HAFIZA_DOSYASI);
 }
 
 /* ---------- Celiski bulma ---------- */
@@ -577,8 +624,14 @@ int yenisiniOgren(Dugum *kok, Dugum *yaprak, Yigin *yol)
 {
     char hayvan[MAKS_SATIR], soru[MAKS_SATIR], metin[MAKS_SATIR * 2 + 64];
 
-    if (!metinSor("Peki hangi hayvandı?", hayvan, sizeof(hayvan)))
-        return 0;
+    /* "!!!" gibi harfsiz bir ad sadelesince bos kalir ve hash anahtari olamaz */
+    char sade[MAKS_SATIR];
+    do
+    {
+        if (!metinSor("Peki hangi hayvandı?", hayvan, sizeof(hayvan)))
+            return 0;
+        sadelestir(hayvan, sade, sizeof(sade));
+    } while (sade[0] == '\0');
 
     Dugum *bilinen = hashBul(hayvan);
     if (bilinen == yaprak)
@@ -730,11 +783,18 @@ int main(int argc, char *argv[])
     daktilo("Akıl Okuyucu", 60);
     printf("\x1b[0m\n");
 
+    if (argc > 1 && strcmp(argv[1], "sifirla") == 0)
+    {
+        hafizayiSifirla();
+        fflush(stdout);
+        return 0;
+    }
+
     Dugum *kok = hafizadanOku();
     if (kok == NULL)
     {
         Kaynak kaynak = {baslangicBilgisi, 0, NULL};
-        kok = agacOku(&kaynak);
+        kok = agacOku(&kaynak, 0);
     }
     hashDoldur(kok);
 
