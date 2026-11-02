@@ -269,6 +269,61 @@ int evetHayirSor(const char *soru)
     }
 }
 
+/* ---------- Yigin: kokten buraya gelirken sorulan sorular ---------- */
+
+typedef struct
+{
+    Dugum *dugum;
+    int cevap;
+} YolAdimi;
+
+typedef struct
+{
+    YolAdimi *veri;
+    int tepe; /* eleman sayisi */
+    int kapasite;
+} Yigin;
+
+void yiginOlustur(Yigin *y)
+{
+    y->kapasite = 16;
+    y->tepe = 0;
+    y->veri = malloc(y->kapasite * sizeof(YolAdimi));
+}
+
+void yiginEkle(Yigin *y, Dugum *dugum, int cevap) /* push */
+{
+    if (y->tepe == y->kapasite)
+    {
+        y->kapasite *= 2;
+        y->veri = realloc(y->veri, y->kapasite * sizeof(YolAdimi));
+    }
+    y->veri[y->tepe++] = (YolAdimi){dugum, cevap};
+}
+
+void yiginCikar(Yigin *y) /* pop */
+{
+    y->tepe--;
+}
+
+void yiginYoket(Yigin *y)
+{
+    free(y->veri);
+    y->veri = NULL;
+    y->tepe = y->kapasite = 0;
+}
+
+/* Yigini alttan uste yaz: kokten yapraga dogru dusunce zinciri */
+void yolYaz(Yigin *yol, const char *sonuc)
+{
+    for (int i = 0; i < yol->tepe; i++)
+    {
+        printf("  \x1b[2m%*s\x1b[0m%s -> %s\n", i * 2, "", yol->veri[i].dugum->metin,
+               yol->veri[i].cevap ? "\x1b[92mevet\x1b[0m" : "\x1b[91mhayır\x1b[0m");
+    }
+    printf("  %*s\x1b[1;93m%s\x1b[0m\n", yol->tepe * 2, "", sonuc);
+}
+
 /* ---------- Oyun ---------- */
 
 /* Tek el. Giris bittiyse 0, oyun devam edebilirse 1 doner. */
@@ -276,12 +331,19 @@ int elOyna(Dugum *kok)
 {
     printf("\n\x1b[1;97mAklından bir hayvan tut.\x1b[0m Hazır olunca sorulara cevap ver.\n\n");
 
+    Yigin yol;
+    yiginOlustur(&yol);
+
     Dugum *d = kok;
     while (!yaprakMi(d))
     {
         int cevap = evetHayirSor(d->metin);
         if (cevap < 0)
+        {
+            yiginYoket(&yol);
             return 0;
+        }
+        yiginEkle(&yol, d, cevap);
         d = cevap ? d->evet : d->hayir;
     }
 
@@ -289,11 +351,20 @@ int elOyna(Dugum *kok)
     snprintf(tahmin, sizeof(tahmin), "Tuttuğun hayvan: %s, doğru mu?", d->metin);
     int dogru = evetHayirSor(tahmin);
     if (dogru < 0)
+    {
+        yiginYoket(&yol);
         return 0;
+    }
     if (dogru)
-        printf("\n\x1b[1;92mBildim!\x1b[0m\n");
+    {
+        printf("\n\x1b[1;92mBildim!\x1b[0m Şöyle düşündüm:\n\n");
+        yolYaz(&yol, d->metin);
+    }
     else
+    {
         printf("\n\x1b[1;91mBilemedim.\x1b[0m\n");
+    }
+    yiginYoket(&yol);
     return 1;
 }
 
