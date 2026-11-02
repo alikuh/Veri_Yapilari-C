@@ -110,7 +110,13 @@ gcc -Wall -O2 akil.c -o akil.exe
 .\akil.exe            # oyna
 .\akil.exe agac       # bildiklerini ağaç olarak göster
 .\akil.exe sifirla    # öğrendiklerini unut (onay ister)
+.\akil.exe egit       # hayvanlar.csv ile ID3 karar ağacı eğit
+.\akil.exe egit veri.csv
 ```
+
+**Eğitim:** `egit` komutu CSV veri setini okur. Her adımda bilgi kazancı en yüksek soruyu seçerek (ID3) ağacı kendisi kurar ve `akil.txt` dosyasına yazar. Hazır veri setinde (`hayvanlar.csv`, 100 hayvan, 60 soru) ağaç ortalama 6,8, en fazla 9 soruda sonuca gider. Var olan hafıza, onay alındıktan sonra `akil.txt.onceki` olarak saklanır.
+
+CSV biçimi: ilk satır `hayvan,soru1,soru2`, diğer satırlar `Kedi,e,h`. Eğitim doğruluğu ezberi ölçer, her hayvan tek satır olduğu için yeni hayvanlara genelleme ölçülemez.
 
 Öğrenilenler çalıştırılan klasördeki `akil.txt` dosyasında durur ve repoya gönderilmez. Dosya bozulursa `akil.txt.bozuk` olarak yedeklenir.
 
