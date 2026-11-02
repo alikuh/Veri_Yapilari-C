@@ -84,6 +84,20 @@ void kirp(char *s)
         memmove(s, s + bas, n - bas + 1);
 }
 
+/* Kesilen metnin sonunda yarim kalan UTF-8 harfini at */
+void yarimHarfiAt(char *s)
+{
+    int n = (int)strlen(s), i = n - 1;
+    while (i >= 0 && n - i < 4 && ((unsigned char)s[i] & 0xC0) == 0x80)
+        i--;
+    if (i < 0)
+        return;
+    unsigned char bas = (unsigned char)s[i];
+    int gereken = bas >= 0xF0 ? 4 : bas >= 0xE0 ? 3 : bas >= 0xC0 ? 2 : 1;
+    if (n - i < gereken)
+        s[i] = '\0';
+}
+
 /* Bir satir oku, UTF-8 olarak dondur. Giris bittiyse 0 doner.
    Windows konsolunda fgets Turkce harfleri bozabildigi icin ReadConsoleW kullanilir. */
 int satirOku(char *tampon, int boyut)
@@ -111,6 +125,7 @@ int satirOku(char *tampon, int boyut)
         int c; /* sigmayan kismi at ki sonraki soruya cevap sanilmasin */
         while ((c = getchar()) != '\n' && c != EOF)
             ;
+        yarimHarfiAt(tampon);
     }
     kirp(tampon);
     return 1;
@@ -623,6 +638,13 @@ void yapragiBol(Dugum *yaprak, const char *soru, const char *yeniHayvan, int yen
 int yenisiniOgren(Dugum *kok, Dugum *yaprak, Yigin *yol)
 {
     char hayvan[MAKS_SATIR], soru[MAKS_SATIR], metin[MAKS_SATIR * 2 + 64];
+
+    /* Yeni yapraklar okuyucunun sinirini asarsa dosya bir daha yuklenemez */
+    if (yol->tepe + 1 > MAKS_DERINLIK)
+    {
+        printf("\x1b[1;93mBu dal çok derinleşti\x1b[0m, buraya yeni bir şey öğrenemiyorum.\n");
+        return 1;
+    }
 
     /* "!!!" gibi harfsiz bir ad sadelesince bos kalir ve hash anahtari olamaz */
     char sade[MAKS_SATIR];
