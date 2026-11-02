@@ -81,15 +81,143 @@ int satirOku(char *tampon, int boyut)
     return 1;
 }
 
+/* ---------- Karar agaci ----------
+ * Ic dugum bir sorudur, yaprak bir hayvandir.
+ * Her soru dugumunun iki cocugu vardir: evet ve hayir.
+ */
+
+typedef struct Dugum
+{
+    char *metin;
+    struct Dugum *evet, *hayir;
+} Dugum;
+
+Dugum *dugumOlustur(const char *metin, Dugum *evet, Dugum *hayir)
+{
+    Dugum *d = malloc(sizeof(Dugum));
+    d->metin = malloc(strlen(metin) + 1);
+    strcpy(d->metin, metin);
+    d->evet = evet;
+    d->hayir = hayir;
+    return d;
+}
+
+int yaprakMi(Dugum *d)
+{
+    return d->evet == NULL;
+}
+
+/* Postorder: once cocuklari, sonra kendisini serbest birak */
+void agacSil(Dugum *d)
+{
+    if (d == NULL)
+        return;
+    agacSil(d->evet);
+    agacSil(d->hayir);
+    free(d->metin);
+    free(d);
+}
+
+/* ---------- Agacin okunmasi: preorder ----------
+ * Her satir "S|soru" ya da "C|cevap". Bir soruyu once evet dali, sonra hayir
+ * dali izler. Yapraklar ayrica isaretli oldugu icin bu sira agaci tam belirler.
+ */
+
+const char *baslangicBilgisi[] = {
+    "S|Suda mı yaşar?",
+    "S|Memeli mi?",
+    "C|Yunus",
+    "S|Kıskaçları var mı?",
+    "C|Yengeç",
+    "C|Hamsi",
+    "S|Uçabilir mi?",
+    "S|Geceleri mi avlanır?",
+    "C|Baykuş",
+    "S|Bal yapar mı?",
+    "C|Arı",
+    "C|Serçe",
+    "S|Evcil hayvan mı?",
+    "S|Havlar mı?",
+    "C|Köpek",
+    "S|Miyavlar mı?",
+    "C|Kedi",
+    "C|Koyun",
+    "S|Et yer mi?",
+    "S|Çizgili mi?",
+    "C|Kaplan",
+    "C|Aslan",
+    "S|Hortumu var mı?",
+    "C|Fil",
+    "C|Zürafa",
+    NULL,
+};
+
+/* Satirlar ya hazir diziden ya da dosyadan gelir; okuyucu farki bilmez */
+typedef struct
+{
+    const char **dizi;
+    int sira;
+    FILE *dosya;
+} Kaynak;
+
+int sonrakiSatir(Kaynak *k, char *tampon, int boyut)
+{
+    if (k->dizi != NULL)
+    {
+        if (k->dizi[k->sira] == NULL)
+            return 0;
+        snprintf(tampon, boyut, "%s", k->dizi[k->sira++]);
+        return 1;
+    }
+    if (fgets(tampon, boyut, k->dosya) == NULL)
+        return 0;
+    kirp(tampon);
+    return 1;
+}
+
+/* Bozuk ya da eksik veride NULL doner */
+Dugum *agacOku(Kaynak *k)
+{
+    char satir[MAKS_SATIR + 8];
+    if (!sonrakiSatir(k, satir, sizeof(satir)))
+        return NULL;
+    if (strlen(satir) < 3 || satir[1] != '|')
+        return NULL;
+
+    if (satir[0] == 'C')
+        return dugumOlustur(satir + 2, NULL, NULL);
+    if (satir[0] != 'S')
+        return NULL;
+
+    Dugum *evet = agacOku(k);
+    if (evet == NULL)
+        return NULL;
+    Dugum *hayir = agacOku(k);
+    if (hayir == NULL)
+    {
+        agacSil(evet);
+        return NULL;
+    }
+    return dugumOlustur(satir + 2, evet, hayir);
+}
+
+int yaprakSay(Dugum *d)
+{
+    if (yaprakMi(d))
+        return 1;
+    return yaprakSay(d->evet) + yaprakSay(d->hayir);
+}
+
 int main()
 {
     terminalHazirla();
-    printf("\x1b[1;97mAkıl Okuyucu\x1b[0m\n\nAdın ne? ");
+    printf("\x1b[1;97mAkıl Okuyucu\x1b[0m\n\n");
 
-    char ad[MAKS_SATIR];
-    if (satirOku(ad, sizeof(ad)))
-        printf("Merhaba %s!\n", ad);
+    Kaynak kaynak = {baslangicBilgisi, 0, NULL};
+    Dugum *kok = agacOku(&kaynak);
+    printf("%d hayvan biliyorum.\n", yaprakSay(kok));
 
+    agacSil(kok);
     fflush(stdout);
     return 0;
 }
