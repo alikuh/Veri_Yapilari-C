@@ -324,6 +324,59 @@ void yolYaz(Yigin *yol, const char *sonuc)
     printf("  %*s\x1b[1;93m%s\x1b[0m\n", yol->tepe * 2, "", sonuc);
 }
 
+/* ---------- Ogrenme ---------- */
+
+/* Bos olmayan bir metin ister. Giris bittiyse 0 doner. */
+int metinSor(const char *soru, char *tampon, int boyut)
+{
+    while (1)
+    {
+        printf("\x1b[1;96m%s\x1b[0m ", soru);
+        if (!satirOku(tampon, boyut))
+            return 0;
+        if (tampon[0] != '\0')
+            return 1;
+    }
+}
+
+/* Yaprak bir soruya donusur; eski hayvan ve yeni hayvan onun cocuklari olur.
+   Agacin geri kalanina dokunulmaz: ogrenmek O(1). */
+void yapragiBol(Dugum *yaprak, const char *soru, const char *yeniHayvan, int yeniIcinCevap)
+{
+    Dugum *eski = dugumOlustur(yaprak->metin, NULL, NULL);
+    Dugum *yeni = dugumOlustur(yeniHayvan, NULL, NULL);
+
+    free(yaprak->metin);
+    yaprak->metin = malloc(strlen(soru) + 1);
+    strcpy(yaprak->metin, soru);
+    yaprak->evet = yeniIcinCevap ? yeni : eski;
+    yaprak->hayir = yeniIcinCevap ? eski : yeni;
+}
+
+/* Tum cevaplar alinmadan agaca dokunulmaz: yarida kesilirse bilgi bozulmaz.
+   Giris bittiyse 0 doner. */
+int yenisiniOgren(Dugum *yaprak)
+{
+    char hayvan[MAKS_SATIR], soru[MAKS_SATIR], metin[MAKS_SATIR * 2 + 64];
+
+    if (!metinSor("Peki hangi hayvandı?", hayvan, sizeof(hayvan)))
+        return 0;
+
+    snprintf(metin, sizeof(metin), "%s ile %s arasındaki farkı soran bir evet/hayır sorusu yaz:",
+             hayvan, yaprak->metin);
+    if (!metinSor(metin, soru, sizeof(soru)))
+        return 0;
+
+    snprintf(metin, sizeof(metin), "%s için bu sorunun cevabı evet mi?", hayvan);
+    int cevap = evetHayirSor(metin);
+    if (cevap < 0)
+        return 0;
+
+    yapragiBol(yaprak, soru, hayvan, cevap);
+    printf("\n\x1b[1;92mÖğrendim!\x1b[0m Artık %s de biliyorum.\n", hayvan);
+    return 1;
+}
+
 /* ---------- Oyun ---------- */
 
 /* Tek el. Giris bittiyse 0, oyun devam edebilirse 1 doner. */
@@ -362,7 +415,12 @@ int elOyna(Dugum *kok)
     }
     else
     {
-        printf("\n\x1b[1;91mBilemedim.\x1b[0m\n");
+        printf("\n\x1b[1;91mBilemedim.\x1b[0m Bana öğretir misin?\n\n");
+        if (!yenisiniOgren(d))
+        {
+            yiginYoket(&yol);
+            return 0;
+        }
     }
     yiginYoket(&yol);
     return 1;
