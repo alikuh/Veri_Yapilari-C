@@ -4,7 +4,10 @@
  * Sirali sayilar normal ikili arama agacini bagli listeye cevirir. AVL agaci
  * her eklemede kendini dondurerek dengeler. Ikisi gozunun onunde yarisir.
  * Derle:  gcc -Wall -O2 avl.c -o avl.exe
- * Calistir: .\avl.exe
+ * Calistir: .\avl.exe              gosteri: merdiven BST'ye karsi AVL, dort dondurme turu
+ *           .\avl.exe oyna         kendi sayilarini ekle, sil, ara
+ *           .\avl.exe yaris [n]    n sayida iki agaci yaristir (varsayilan 20000)
+ *           .\avl.exe test         300.000 rastgele islemle dogruluk testi
  */
 
 #include <stdio.h>
@@ -1014,7 +1017,7 @@ void oyna()
 
         if (strcmp(komut, "ekle") == 0 || strcmp(komut, "sil") == 0)
         {
-            int ekle = komut[0] == 'e', sayi, yapilan = 0;
+            int ekle = komut[0] == 'e', sayi;
             for (char *s = strtok(NULL, " \t,"); s != NULL; s = strtok(NULL, " \t,"))
             {
                 if (!sayiOku(s, &sayi))
@@ -1026,7 +1029,6 @@ void oyna()
                 sonIslemDegeri = sayi;
                 sonIslemFiili = ekle ? "eklenince" : "silinince";
                 int oldu = ekle ? agacaEkle(&a, sayi) : agactanSil(&a, sayi);
-                yapilan += oldu;
                 isaretleriTemizle();
                 if (ekle)
                     isaretle(sayi, 46);
@@ -1126,6 +1128,19 @@ int main(int argc, char *argv[])
     {
         srand((unsigned)time(NULL));
         oyna();
+    }
+    else if (argc > 1)
+    {
+        if (strcmp(argv[1], "yardim") != 0)
+        {
+            printf("\"%s\" komutunu bilmiyorum.\n", argv[1]);
+            sonuc = 1;
+        }
+        printf("\nKomutlar:\n"
+               "  avl.exe              gösteri\n"
+               "  avl.exe oyna         kendi sayılarını ekle, sil, ara\n"
+               "  avl.exe yaris [n]    iki ağacı n sayıda yarıştır (varsayılan 20000)\n"
+               "  avl.exe test         300.000 rastgele işlemle doğruluk testi\n");
     }
     else
     {
