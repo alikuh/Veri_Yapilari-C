@@ -135,7 +135,12 @@ enum
     DONME_RL
 };
 
-typedef struct
+typedef struct Agac Agac;
+
+/* Gosteri sirasinda dondurmeden once (asama 0) ve sonra (asama 1) cagrilir */
+void (*donmeBildirimi)(Agac *a, Dugum *dugum, int asama, int tur) = NULL;
+
+struct Agac
 {
     Dugum *kok;
     int boyut;
@@ -143,7 +148,7 @@ typedef struct
                              dugumlerin yukseklik alani da guncellenmez */
     long long karsilastirma;
     long donme[4];
-} Agac;
+};
 
 void agacBaslat(Agac *a, int dengeli)
 {
@@ -157,32 +162,19 @@ void dengele(Agac *a, Dugum **bag)
 {
     Dugum *d = *bag;
     int b = denge(d);
-    if (b > 1)
-    {
-        if (denge(d->sol) < 0)
-        {
-            d->sol = solaDondur(d->sol); /* sol-sag: once sola, sonra saga */
-            a->donme[DONME_LR]++;
-        }
-        else
-        {
-            a->donme[DONME_LL]++;
-        }
-        *bag = sagaDondur(d);
-    }
-    else if (b < -1)
-    {
-        if (denge(d->sag) > 0)
-        {
-            d->sag = sagaDondur(d->sag); /* sag-sol: once saga, sonra sola */
-            a->donme[DONME_RL]++;
-        }
-        else
-        {
-            a->donme[DONME_RR]++;
-        }
-        *bag = solaDondur(d);
-    }
+    int tur = b > 1 ? (denge(d->sol) < 0 ? DONME_LR : DONME_LL) : (denge(d->sag) > 0 ? DONME_RL : DONME_RR);
+    if (donmeBildirimi != NULL)
+        donmeBildirimi(a, d, 0, tur);
+
+    if (tur == DONME_LR)
+        d->sol = solaDondur(d->sol); /* sol-sag: once sola, sonra saga */
+    else if (tur == DONME_RL)
+        d->sag = sagaDondur(d->sag); /* sag-sol: once saga, sonra sola */
+    *bag = (tur == DONME_LL || tur == DONME_LR) ? sagaDondur(d) : solaDondur(d);
+    a->donme[tur]++;
+
+    if (donmeBildirimi != NULL)
+        donmeBildirimi(a, *bag, 1, tur);
 }
 
 /* ---------- Baglanti yigini ----------
@@ -529,6 +521,76 @@ int agacCiz(Agac *a)
     return 1;
 }
 
+/* ---------- Gosteri ---------- */
+
+const char *donmeAdi[] = {
+    "Sol-Sol durumu: sağa döndürme",
+    "Sağ-Sağ durumu: sola döndürme",
+    "Sol-Sağ durumu: önce sola, sonra sağa çift döndürme",
+    "Sağ-Sol durumu: önce sağa, sonra sola çift döndürme",
+};
+
+const char *gosteriBasligi = "";
+int kareSuresi = 900;
+
+void kareGoster(Agac *a, const char *mesaj)
+{
+    ekraniTemizle();
+    printf("\x1b[1;97mDengeli Ağaç\x1b[0m  \x1b[2m|\x1b[0m  %s\n\n", gosteriBasligi);
+    agacCiz(a);
+    printf("\n  %s\n", mesaj);
+    printf("  \x1b[2m%d düğüm, yükseklik %d, döndürme: LL %ld  RR %ld  LR %ld  RL %ld\x1b[0m\n", a->boyut, yukseklik(a->kok),
+           a->donme[DONME_LL], a->donme[DONME_RR], a->donme[DONME_LR], a->donme[DONME_RL]);
+    duraklat(kareSuresi);
+}
+
+void donmeyiGoster(Agac *a, Dugum *dugum, int asama, int tur)
+{
+    char mesaj[256];
+    isaretleriTemizle();
+    if (asama == 0)
+    {
+        /* Dondurmeden once ust dugumlerin yuksekligi henuz guncel degil: kendi dengesini hesapla */
+        isaretle(dugum->deger, 196);
+        snprintf(mesaj, sizeof(mesaj), "\x1b[1;91m%d dengesiz (denge %+d).\x1b[0m %s", dugum->deger, denge(dugum), donmeAdi[tur]);
+    }
+    else
+    {
+        isaretle(dugum->deger, 220);
+        snprintf(mesaj, sizeof(mesaj), "\x1b[1;93mDöndürüldü:\x1b[0m alt ağacın yeni kökü %d", dugum->deger);
+    }
+    kareGoster(a, mesaj);
+    isaretleriTemizle();
+}
+
+/* Sayilari tek tek ekle; her ekleme ve her dondurme bir kare */
+void ekleVeGoster(Agac *a, const int *sayilar, int n)
+{
+    char mesaj[128];
+    donmeBildirimi = donmeyiGoster;
+    for (int i = 0; i < n; i++)
+    {
+        agacaEkle(a, sayilar[i]);
+        isaretleriTemizle();
+        isaretle(sayilar[i], 46);
+        snprintf(mesaj, sizeof(mesaj), "\x1b[1;92m%d eklendi.\x1b[0m", sayilar[i]);
+        kareGoster(a, mesaj);
+        isaretleriTemizle();
+    }
+    donmeBildirimi = NULL;
+}
+
+void gosteri()
+{
+    /* Bu sira dort dondurme turunun hepsini ortaya cikarir */
+    int sayilar[] = {30, 20, 10, 40, 50, 35, 5, 3, 4, 45, 47, 25, 27};
+    Agac avl;
+    agacBaslat(&avl, 1);
+    gosteriBasligi = "AVL ağacı her eklemeden sonra kendini dengeler";
+    ekleVeGoster(&avl, sayilar, (int)(sizeof(sayilar) / sizeof(sayilar[0])));
+    agacSil(&avl);
+}
+
 /* ---------- Gezinme ---------- */
 
 /* Inorder (sol, kok, sag) ozyinelemesiz: aciklanmamis dugumler yiginda bekler.
@@ -655,14 +717,7 @@ int main(int argc, char *argv[])
     }
     else
     {
-        ekraniTemizle();
-        printf("\x1b[1;97mDengeli Ağaç\x1b[0m\n\n");
-        Agac a;
-        agacBaslat(&a, 1);
-        for (int i = 1; i <= 15; i++)
-            agacaEkle(&a, i);
-        agacCiz(&a);
-        agacSil(&a);
+        gosteri();
     }
     fflush(stdout);
     return sonuc;
