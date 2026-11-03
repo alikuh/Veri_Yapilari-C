@@ -99,32 +99,72 @@ Renkler için 24 bit (truecolor) destekli bir terminal gerekir. VS Code terminal
 
 ## akil.c – Akıl Okuyucu 🧠
 
-Seninle konuşan bir program. Aklından bir hayvan tutarsın, evet/hayır sorularıyla tahmin eder:
+Aklından bir hayvan tutarsın, program sorularla tahmin eder. Tek bir yol izleyen karar ağacı yerine bütün hayvanların olasılığını aynı anda tutar. Bu yüzden yanlış ya da kararsız bir cevap oyunu bitirmez.
 
-1. Bilirse nasıl düşündüğünü adım adım gösterir.
-2. Yanılırsa hayvanın adını ve onu ayıran bir soruyu sana sorar, **öğrenir** ve unutmaz.
-3. Zaten bildiği bir hayvanı söylersen hangi soruda çeliştiğini bulup seni yakalar.
+**Oyunda:**
+
+- Cevaplar: `e` evet, `h` hayır, `m` muhtemelen, `p` pek değil, `b` bilmiyorum.
+- Komutlar: `g` geri al, `n` bu soru neden soruldu, `t` hemen tahmin et, `c` çık, `?` yardım.
+- Her cevaptan sonra en olası adaylar ve kalan belirsizlik (bit) görünür.
+- Bilince, her cevabın olasılığı nasıl değiştirdiğini gösterir ve bilgi tabanındaki bir eksiği sana sorar.
+- Bilemezse öğrenir: bildiği hayvan ise cevaplarını not eder ve çelişkileri gösterir, yeni hayvan ise ayırt edici bir soru ister. Yazım hatalarını da düzeltir (`kaplumbga`).
 
 ```
-gcc -Wall -O2 akil.c -o akil.exe
-.\akil.exe            # oyna
-.\akil.exe agac       # bildiklerini ağaç olarak göster
-.\akil.exe sifirla    # öğrendiklerini unut (onay ister)
-.\akil.exe egit       # hayvanlar.csv ile ID3 karar ağacı eğit
-.\akil.exe egit veri.csv
+gcc -Wall -O2 akil.c -o akil.exe     # Linux'ta sona -lm ekle
+.\akil.exe                           # oyna
+.\akil.exe test [n]                  # Bayes ile karar ağacını yarıştır
+.\akil.exe agac                      # bilgileri ID3 karar ağacı olarak çiz
+.\akil.exe bilgi kedi                # bir hayvan hakkında bilinenler
+.\akil.exe benzer kedi               # en çok benzeyen hayvanlar
+.\akil.exe istatistik                # oyun istatistikleri
+.\akil.exe egit [veri.csv]           # bilgiyi veri setinden baştan kur
+.\akil.exe disari [veri.csv]         # öğrenilenleri veri seti olarak yaz
+.\akil.exe sifirla                   # öğrenilenleri unut (onay ister)
 ```
 
-**Eğitim:** `egit` komutu CSV veri setini okur. Her adımda bilgi kazancı en yüksek soruyu seçerek (ID3) ağacı kendisi kurar ve `akil.txt` dosyasına yazar. Hazır veri setinde (`hayvanlar.csv`, 100 hayvan, 60 soru) ağaç ortalama 6,8, en fazla 9 soruda sonuca gider. Var olan hafıza, onay alındıktan sonra `akil.txt.onceki` olarak saklanır.
+### Nasıl çalışır
 
-CSV biçimi: ilk satır `hayvan,soru1,soru2`, diğer satırlar `Kedi,e,h`. Eğitim doğruluğu ezberi ölçer, her hayvan tek satır olduğu için yeni hayvanlara genelleme ölçülemez.
+Her hayvan ve soru için "evet" ve "hayır" ağırlıkları tutulur. Bir cevap geldiğinde her hayvanın olasılığı Bayes kuralıyla güncellenir:
 
-Öğrenilenler çalıştırılan klasördeki `akil.txt` dosyasında durur ve repoya gönderilmez. Dosya bozulursa `akil.txt.bozuk` olarak yedeklenir.
+```
+P(hayvan | cevaplar) ∝ P(hayvan) × Π P(cevap | hayvan, soru)
+```
+
+Sıradaki soru, belirsizliği ortalama en çok azaltacak (bilgi kazancı en yüksek) sorudur. Olasılıklar hiçbir zaman tam 0 ya da 1 olmaz, bu yüzden tek bir yanlış cevap doğru hayvanı elemez. Tutulan hayvan, bir sonraki oyunda daha olası başlar.
+
+### Ölçüm
+
+`.\akil.exe test` komutunun çıktısı (100 hayvan, 60 soru, satır başına 2000 simüle oyun, ±2,2 puana kadar %95 güven aralığı). Karar ağacı tek tahmin yapar, Bayes en fazla 20 soru ve 3 tahmin kullanır:
+
+| Oyuncunun yanlış cevabı | Ağaç: doğru / soru | Bayes: ilk tahminde | Bayes: 3 tahminde / soru |
+|---|---|---|---|
+| %0 | %100 / 6,8 | %100 | %100 / 8,6 |
+| %5 | %71,8 / 6,8 | %86,5 | %97,4 / 10,8 |
+| %10 | %48,0 / 6,9 | %67,8 | %87,7 / 13,4 |
+| %20 | %22,5 / 6,8 | %34,0 | %58,0 / 16,7 |
+
+| Modelden gizlenen veri (oyuncu %5 yanlış) | Ağaç: doğru | Bayes: ilk tahminde | Bayes: 3 tahminde |
+|---|---|---|---|
+| %10 | %48,0 | %76,1 | %92,7 |
+| %20 | %40,0 | %63,4 | %89,3 |
+| %40 | %20,8 | %44,0 | %69,3 |
+
+Dayanıklılığın bedeli daha çok sorudur: hatasız oyuncuda Bayes ortalama 8,6, ağaç 6,8 soru sorar. Simüle oyuncu rastgele hata yapar, gerçek insanlar farklı davranabilir. Veri setindeki cevaplar elle yazılmıştır, uzman kontrolünden geçmemiştir.
+
+### Dosyalar
+
+- `hayvanlar.csv`: başlangıç veri seti (100 hayvan, 60 soru). Biçim: ilk satır `hayvan,soru1,soru2`, diğer satırlar `Kedi,e,h,?`. `?` bilinmiyor demektir, aynı hayvan birden çok satırda olabilir.
+- `akil.db`: öğrenilenler, programın yanında durur ve repoya gönderilmez. Bozulursa `akil.db.bozuk` olarak yedeklenir. `egit` ve `sifirla`, önceki halini `akil.db.onceki` olarak saklar.
+- Eski sürümün `akil.txt` dosyasındaki hayvanlar ilk açılışta otomatik aktarılır.
 
 | Veri yapısı | Nerede |
 |---|---|
-| İkili karar ağacı | Sorular iç düğüm, hayvanlar yaprak; preorder ile dosyaya yazılır |
-| Yığın | Sorulan soruların yolu, çelişki bulan DFS |
-| Hash tablosu (zincirleme) | Yazım farkına rağmen bilinen hayvanı `O(1)` bulma |
+| Dinamik matris | Hayvan × soru ağırlıkları, satır ve sütun eklenebilir |
+| Hash tablosu (zincirleme, büyüyen) | Yazım farkına rağmen hayvan ve soruyu `O(1)` bulma |
+| Yığın | Verilen cevaplar, `geri al` için |
+| Max-heap | Binlerce hayvan içinde en olası k tanesi, `O(n + k log n)` |
+| İkili karar ağacı | `agac` komutu ve karşılaştırma ölçümü (ID3) |
+| Dinamik programlama | Yazım hatası için Levenshtein uzaklığı |
 
 ## avl.c – Dengeli Ağaç 🌳
 
