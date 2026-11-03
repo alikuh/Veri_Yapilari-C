@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -650,6 +651,92 @@ void gosteri()
     agacSil(&avl);
 }
 
+/* ---------- Yaris ---------- */
+
+double simdiMs()
+{
+#ifdef _WIN32
+    LARGE_INTEGER frekans, an;
+    QueryPerformanceFrequency(&frekans);
+    QueryPerformanceCounter(&an);
+    return 1000.0 * an.QuadPart / frekans.QuadPart;
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000.0 + ts.tv_nsec / 1e6;
+#endif
+}
+
+typedef struct
+{
+    int yukseklik;
+    long long eklemeKarsilastirma, aramaKarsilastirma;
+    double eklemeMs, aramaMs;
+} YarisSonucu;
+
+/* sayilar sirasiyla eklenir, sonra hepsi tek tek aranir */
+void yarisKos(int dengeli, const int *sayilar, int n, YarisSonucu *r)
+{
+    Agac a;
+    agacBaslat(&a, dengeli);
+    double t0 = simdiMs();
+    for (int i = 0; i < n; i++)
+        agacaEkle(&a, sayilar[i]);
+    double t1 = simdiMs();
+    r->eklemeKarsilastirma = a.karsilastirma;
+    a.karsilastirma = 0;
+    for (int i = 0; i < n; i++)
+        agactaAra(&a, sayilar[i]);
+    double t2 = simdiMs();
+    r->aramaKarsilastirma = a.karsilastirma;
+    r->eklemeMs = t1 - t0;
+    r->aramaMs = t2 - t1;
+    r->yukseklik = agacYuksekligi(&a);
+    agacSil(&a);
+}
+
+void yarisSatiri(const char *ad, const YarisSonucu *r, int n)
+{
+    printf("  %-14s yükseklik %6d   arama başına %8.1f karşılaştırma   ekleme %8.1f ms   arama %8.1f ms\n", ad, r->yukseklik,
+           (double)r->aramaKarsilastirma / n, r->eklemeMs, r->aramaMs);
+}
+
+void yarisKomutu(int n)
+{
+    /* Siradan agac sirali veride her eklemede listenin sonuna yurur: n^2/2 karsilastirma */
+    if (n > 50000)
+    {
+        printf("En fazla 50000: sıradan ağaç sıralı veride n²/2 karşılaştırma yapar, daha büyüğü çok uzun sürer.\n");
+        n = 50000;
+    }
+    int *sayilar = malloc(n * sizeof(int));
+    YarisSonucu r;
+
+    for (int tur = 0; tur < 2; tur++)
+    {
+        for (int i = 0; i < n; i++)
+            sayilar[i] = i;
+        if (tur == 1)
+        {
+            srand(42);
+            for (int i = n - 1; i > 0; i--) /* Fisher-Yates karistirma */
+            {
+                int j = (int)(((long long)rand() * (RAND_MAX + 1LL) + rand()) % (i + 1));
+                int t = sayilar[i];
+                sayilar[i] = sayilar[j];
+                sayilar[j] = t;
+            }
+        }
+        printf("\n\x1b[1;97m%d %s sayı\x1b[0m\n", n, tur == 0 ? "sıralı" : "karışık");
+        yarisKos(0, sayilar, n, &r);
+        yarisSatiri("Sıradan ağaç", &r, n);
+        yarisKos(1, sayilar, n, &r);
+        yarisSatiri("AVL ağacı", &r, n);
+        fflush(stdout);
+    }
+    free(sayilar);
+}
+
 /* ---------- Gezinme ---------- */
 
 /* Inorder (sol, kok, sag) ozyinelemesiz: aciklanmamis dugumler yiginda bekler.
@@ -773,6 +860,11 @@ int main(int argc, char *argv[])
     if (argc > 1 && strcmp(argv[1], "test") == 0)
     {
         sonuc = testKomutu();
+    }
+    else if (argc > 1 && strcmp(argv[1], "yaris") == 0)
+    {
+        int n = argc > 2 ? atoi(argv[2]) : 20000;
+        yarisKomutu(n > 0 ? n : 20000);
     }
     else
     {
