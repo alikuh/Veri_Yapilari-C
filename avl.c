@@ -57,6 +57,72 @@ void ekraniTemizle()
         printf("\n");
 }
 
+/* ---------- Dugum ---------- */
+
+typedef struct Dugum
+{
+    int deger;
+    int yukseklik; /* yaprak 1, bos agac 0 */
+    struct Dugum *sol, *sag;
+} Dugum;
+
+Dugum *dugumOlustur(int deger)
+{
+    Dugum *d = malloc(sizeof(Dugum));
+    d->deger = deger;
+    d->yukseklik = 1;
+    d->sol = d->sag = NULL;
+    return d;
+}
+
+int yukseklik(Dugum *d)
+{
+    return d == NULL ? 0 : d->yukseklik;
+}
+
+void yukseklikGuncelle(Dugum *d)
+{
+    int sol = yukseklik(d->sol), sag = yukseklik(d->sag);
+    d->yukseklik = 1 + (sol > sag ? sol : sag);
+}
+
+/* Denge faktoru: sol yukseklik - sag yukseklik. AVL'de hep -1, 0 ya da 1 */
+int denge(Dugum *d)
+{
+    return d == NULL ? 0 : yukseklik(d->sol) - yukseklik(d->sag);
+}
+
+/* ---------- Dondurmeler ----------
+ *
+ *   Saga dondurme:        y              x
+ *                        / \            / \
+ *                       x   C   ->     A   y
+ *                      / \                / \
+ *                     A   B              B   C
+ *
+ * Siralama (A < x < B < y < C) degismez, sadece yukseklik dengelenir.
+ */
+
+Dugum *sagaDondur(Dugum *y)
+{
+    Dugum *x = y->sol;
+    y->sol = x->sag;
+    x->sag = y;
+    yukseklikGuncelle(y);
+    yukseklikGuncelle(x);
+    return x;
+}
+
+Dugum *solaDondur(Dugum *x)
+{
+    Dugum *y = x->sag;
+    x->sag = y->sol;
+    y->sol = x;
+    yukseklikGuncelle(x);
+    yukseklikGuncelle(y);
+    return y;
+}
+
 int main()
 {
     terminalHazirla();
