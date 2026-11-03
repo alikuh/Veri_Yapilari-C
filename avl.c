@@ -532,6 +532,33 @@ const char *donmeAdi[] = {
 
 const char *gosteriBasligi = "";
 int kareSuresi = 900;
+int sonEklenen = 0; /* dondurme karesinde hangi eklemenin dengeyi bozdugunu gostermek icin */
+
+/* Seviye seviye gezerek yukseklik: kuyruga bir seviyenin dugumleri girer, cikarken
+   cocuklari eklenir. Siradan BST'de yukseklik alani tutulmadigi icin gerekli. */
+int agacYuksekligi(Agac *a)
+{
+    if (a->kok == NULL)
+        return 0;
+    int kapasite = a->boyut + 1, bas = 0, son = 0, seviye = 0;
+    Dugum **kuyruk = malloc(kapasite * sizeof(Dugum *));
+    kuyruk[son++] = a->kok; /* enqueue */
+    while (bas < son)
+    {
+        int seviyeSonu = son;
+        while (bas < seviyeSonu)
+        {
+            Dugum *d = kuyruk[bas++]; /* dequeue */
+            if (d->sol != NULL)
+                kuyruk[son++] = d->sol;
+            if (d->sag != NULL)
+                kuyruk[son++] = d->sag;
+        }
+        seviye++;
+    }
+    free(kuyruk);
+    return seviye;
+}
 
 void kareGoster(Agac *a, const char *mesaj)
 {
@@ -539,8 +566,11 @@ void kareGoster(Agac *a, const char *mesaj)
     printf("\x1b[1;97mDengeli Ağaç\x1b[0m  \x1b[2m|\x1b[0m  %s\n\n", gosteriBasligi);
     agacCiz(a);
     printf("\n  %s\n", mesaj);
-    printf("  \x1b[2m%d düğüm, yükseklik %d, döndürme: LL %ld  RR %ld  LR %ld  RL %ld\x1b[0m\n", a->boyut, yukseklik(a->kok),
-           a->donme[DONME_LL], a->donme[DONME_RR], a->donme[DONME_LR], a->donme[DONME_RL]);
+    if (a->dengeli)
+        printf("  \x1b[2m%d düğüm, yükseklik %d, döndürme: LL %ld  RR %ld  LR %ld  RL %ld\x1b[0m\n", a->boyut, agacYuksekligi(a),
+               a->donme[DONME_LL], a->donme[DONME_RR], a->donme[DONME_LR], a->donme[DONME_RL]);
+    else
+        printf("  \x1b[2m%d düğüm, yükseklik %d\x1b[0m\n", a->boyut, agacYuksekligi(a));
     duraklat(kareSuresi);
 }
 
@@ -552,7 +582,9 @@ void donmeyiGoster(Agac *a, Dugum *dugum, int asama, int tur)
     {
         /* Dondurmeden once ust dugumlerin yuksekligi henuz guncel degil: kendi dengesini hesapla */
         isaretle(dugum->deger, 196);
-        snprintf(mesaj, sizeof(mesaj), "\x1b[1;91m%d dengesiz (denge %+d).\x1b[0m %s", dugum->deger, denge(dugum), donmeAdi[tur]);
+        isaretle(sonEklenen, 46);
+        snprintf(mesaj, sizeof(mesaj), "%d eklenince \x1b[1;91m%d dengesiz (denge %+d).\x1b[0m %s", sonEklenen, dugum->deger,
+                 denge(dugum), donmeAdi[tur]);
     }
     else
     {
@@ -570,6 +602,7 @@ void ekleVeGoster(Agac *a, const int *sayilar, int n)
     donmeBildirimi = donmeyiGoster;
     for (int i = 0; i < n; i++)
     {
+        sonEklenen = sayilar[i];
         agacaEkle(a, sayilar[i]);
         isaretleriTemizle();
         isaretle(sayilar[i], 46);
@@ -582,12 +615,38 @@ void ekleVeGoster(Agac *a, const int *sayilar, int n)
 
 void gosteri()
 {
-    /* Bu sira dort dondurme turunun hepsini ortaya cikarir */
-    int sayilar[] = {30, 20, 10, 40, 50, 35, 5, 3, 4, 45, 47, 25, 27};
-    Agac avl;
+    char mesaj[256];
+
+    /* 1. Sirali sayilar: siradan agac bir merdivene, yani bagli listeye doner */
+    int sirali[12];
+    for (int i = 0; i < 12; i++)
+        sirali[i] = i + 1;
+    Agac bst, avl;
+    agacBaslat(&bst, 0);
+    gosteriBasligi = "1/2  Sıralı sayılar, sıradan ikili arama ağacı";
+    kareSuresi = 350;
+    ekleVeGoster(&bst, sirali, 12);
+    snprintf(mesaj, sizeof(mesaj),
+             "\x1b[1;91mBu bir ağaç değil, bağlı liste!\x1b[0m 12'yi bulmak için %d karşılaştırma gerekir.", agacYuksekligi(&bst));
+    kareSuresi = 3000;
+    kareGoster(&bst, mesaj);
+
     agacBaslat(&avl, 1);
-    gosteriBasligi = "AVL ağacı her eklemeden sonra kendini dengeler";
-    ekleVeGoster(&avl, sayilar, (int)(sizeof(sayilar) / sizeof(sayilar[0])));
+    gosteriBasligi = "1/2  Aynı sayılar, AVL ağacı";
+    kareSuresi = 700;
+    ekleVeGoster(&avl, sirali, 12);
+    snprintf(mesaj, sizeof(mesaj), "\x1b[1;92mAynı 12 sayı, yükseklik %d yerine %d.\x1b[0m", agacYuksekligi(&bst), agacYuksekligi(&avl));
+    kareSuresi = 3000;
+    kareGoster(&avl, mesaj);
+    agacSil(&bst);
+    agacSil(&avl);
+
+    /* 2. Bu sira dort dondurme turunun hepsini ortaya cikarir */
+    int karisik[] = {30, 20, 10, 40, 50, 35, 5, 3, 4, 45, 47, 25, 27};
+    agacBaslat(&avl, 1);
+    gosteriBasligi = "2/2  Dört döndürme türü";
+    kareSuresi = 900;
+    ekleVeGoster(&avl, karisik, (int)(sizeof(karisik) / sizeof(karisik[0])));
     agacSil(&avl);
 }
 
