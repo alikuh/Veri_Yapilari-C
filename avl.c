@@ -354,11 +354,135 @@ void agacSil(Agac *a)
     a->boyut = 0;
 }
 
-int main()
+/* ---------- Gezinme ---------- */
+
+/* Inorder (sol, kok, sag) ozyinelemesiz: aciklanmamis dugumler yiginda bekler.
+   Ikili arama agacinda sonuc her zaman kucukten buyuge siralidir. Donus: dugum sayisi */
+int inorderTopla(Dugum *kok, int *cikti)
+{
+    int kapasite = 64, tepe = 0, n = 0;
+    Dugum **yigin = malloc(kapasite * sizeof(Dugum *));
+    Dugum *d = kok;
+    while (d != NULL || tepe > 0)
+    {
+        while (d != NULL)
+        {
+            if (tepe == kapasite)
+            {
+                kapasite *= 2;
+                yigin = realloc(yigin, kapasite * sizeof(Dugum *));
+            }
+            yigin[tepe++] = d; /* push */
+            d = d->sol;
+        }
+        d = yigin[--tepe]; /* pop */
+        cikti[n++] = d->deger;
+        d = d->sag;
+    }
+    free(yigin);
+    return n;
+}
+
+/* ---------- Dogrulama ----------
+ * AVL kurallari: sol < dugum < sag, saklanan yukseklik dogru, denge -1..1.
+ * Ihlal yoksa gercek yuksekligi, varsa -1 doner.
+ */
+int avlDogrula(Dugum *d, long enAz, long enCok)
+{
+    if (d == NULL)
+        return 0;
+    if (d->deger <= enAz || d->deger >= enCok)
+        return -1;
+    int sol = avlDogrula(d->sol, enAz, d->deger);
+    int sag = avlDogrula(d->sag, d->deger, enCok);
+    if (sol < 0 || sag < 0 || sol - sag > 1 || sag - sol > 1)
+        return -1;
+    int h = 1 + (sol > sag ? sol : sag);
+    return h == d->yukseklik ? h : -1;
+}
+
+/* Rastgele ekle/sil/ara; her iki agac da basit bir "var mi" dizisiyle
+   karsilastirilir. Hata yoksa 0 doner. */
+int testKomutu()
+{
+    enum
+    {
+        ARALIK = 2000,
+        ISLEM = 300000
+    };
+    static char var[ARALIK];
+    static int liste[ARALIK];
+    int hata = 0;
+    Agac avl, bst;
+    agacBaslat(&avl, 1);
+    agacBaslat(&bst, 0);
+    srand(2026);
+
+    printf("%d rastgele işlem, değerler 0..%d\n", ISLEM, ARALIK - 1);
+    for (int i = 1; i <= ISLEM && hata == 0; i++)
+    {
+        int x = rand() % ARALIK, islem = rand() % 3;
+        int beklenen = var[x];
+        if (islem == 0)
+        {
+            if (agacaEkle(&avl, x) != !beklenen || agacaEkle(&bst, x) != !beklenen)
+                hata = i;
+            var[x] = 1;
+        }
+        else if (islem == 1)
+        {
+            if (agactanSil(&avl, x) != beklenen || agactanSil(&bst, x) != beklenen)
+                hata = i;
+            var[x] = 0;
+        }
+        else if (agactaAra(&avl, x) != beklenen || agactaAra(&bst, x) != beklenen)
+        {
+            hata = i;
+        }
+
+        if (hata == 0 && i % 1000 == 0)
+        {
+            int beklenenBoyut = 0;
+            for (int k = 0; k < ARALIK; k++)
+                beklenenBoyut += var[k];
+            if (avlDogrula(avl.kok, -1, ARALIK) < 0 || avl.boyut != beklenenBoyut || bst.boyut != beklenenBoyut)
+                hata = i;
+            /* Iki agacin inorder sirasi, "var" dizisindeki sirayla ayni olmali */
+            for (int t = 0; t < 2 && hata == 0; t++)
+            {
+                int n = inorderTopla(t == 0 ? avl.kok : bst.kok, liste), j = 0;
+                for (int k = 0; k < ARALIK && hata == 0; k++)
+                    if (var[k] && (j >= n || liste[j++] != k))
+                        hata = i;
+                if (j != n)
+                    hata = i;
+            }
+        }
+    }
+
+    if (hata)
+        printf("\x1b[1;91mHATA:\x1b[0m %d. işlemde ağaç bozuldu.\n", hata);
+    else
+        printf("\x1b[1;92mGeçti.\x1b[0m Son boyut %d, AVL yüksekliği %d, döndürme LL %ld, RR %ld, LR %ld, RL %ld\n", avl.boyut,
+               yukseklik(avl.kok), avl.donme[DONME_LL], avl.donme[DONME_RR], avl.donme[DONME_LR], avl.donme[DONME_RL]);
+    agacSil(&avl);
+    agacSil(&bst);
+    return hata ? 1 : 0;
+}
+
+int main(int argc, char *argv[])
 {
     terminalHazirla();
-    ekraniTemizle();
-    printf("\x1b[1;97mDengeli Ağaç\x1b[0m\n");
+    int sonuc = 0;
+    if (argc > 1 && strcmp(argv[1], "test") == 0)
+    {
+        sonuc = testKomutu();
+    }
+    else
+    {
+        ekraniTemizle();
+        printf("\x1b[1;97mDengeli Ağaç\x1b[0m\n");
+    }
     fflush(stdout);
-    return 0;
+    return sonuc;
 }
