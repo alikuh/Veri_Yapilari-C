@@ -522,6 +522,8 @@ int agacCiz(Agac *a)
     return 1;
 }
 
+void gezinmeleriYaz(Agac *a); /* asagida, Gezinme bolumunde */
+
 /* ---------- Gosteri ---------- */
 
 const char *donmeAdi[] = {
@@ -648,6 +650,8 @@ void gosteri()
     gosteriBasligi = "2/2  Dört döndürme türü";
     kareSuresi = 900;
     ekleVeGoster(&avl, karisik, (int)(sizeof(karisik) / sizeof(karisik[0])));
+    printf("\n");
+    gezinmeleriYaz(&avl);
     agacSil(&avl);
 }
 
@@ -764,6 +768,84 @@ int inorderTopla(Dugum *kok, int *cikti)
     }
     free(yigin);
     return n;
+}
+
+/* Preorder (kok, sol, sag): agaci ayni sekilde yeniden kurmak icin kullanilir */
+void preorderYaz(Dugum *d)
+{
+    if (d == NULL)
+        return;
+    printf("%d ", d->deger);
+    preorderYaz(d->sol);
+    preorderYaz(d->sag);
+}
+
+/* Postorder (sol, sag, kok) iki yiginla: birinci yigindan cikan her dugum ikinciye
+   atilir, ikinci yigin ters sirayla bosaltilir. Silme ve hesap agaclari bu siradadir. */
+void postorderYaz(Dugum *kok, int boyut)
+{
+    if (kok == NULL)
+        return;
+    Dugum **birinci = malloc(boyut * sizeof(Dugum *));
+    Dugum **ikinci = malloc(boyut * sizeof(Dugum *));
+    int t1 = 0, t2 = 0;
+    birinci[t1++] = kok;
+    while (t1 > 0)
+    {
+        Dugum *d = birinci[--t1];
+        ikinci[t2++] = d;
+        if (d->sol != NULL)
+            birinci[t1++] = d->sol;
+        if (d->sag != NULL)
+            birinci[t1++] = d->sag;
+    }
+    while (t2 > 0)
+        printf("%d ", ikinci[--t2]->deger);
+    free(birinci);
+    free(ikinci);
+}
+
+/* Seviye sirasi (BFS): kuyruk ile ust seviyeden alt seviyeye, soldan saga */
+void seviyeSirasiYaz(Dugum *kok, int boyut)
+{
+    if (kok == NULL)
+        return;
+    Dugum **kuyruk = malloc(boyut * sizeof(Dugum *));
+    int bas = 0, son = 0;
+    kuyruk[son++] = kok;
+    while (bas < son)
+    {
+        int seviyeSonu = son;
+        printf("[");
+        while (bas < seviyeSonu)
+        {
+            Dugum *d = kuyruk[bas++];
+            printf("%d%s", d->deger, bas < seviyeSonu ? " " : "");
+            if (d->sol != NULL)
+                kuyruk[son++] = d->sol;
+            if (d->sag != NULL)
+                kuyruk[son++] = d->sag;
+        }
+        printf("] ");
+    }
+    free(kuyruk);
+}
+
+void gezinmeleriYaz(Agac *a)
+{
+    int *liste = malloc((a->boyut + 1) * sizeof(int));
+    int n = inorderTopla(a->kok, liste);
+    printf("  \x1b[1mInorder\x1b[0m      \x1b[2m(sol, kök, sağ: sıralı)\x1b[0m       ");
+    for (int i = 0; i < n; i++)
+        printf("%d ", liste[i]);
+    printf("\n  \x1b[1mPreorder\x1b[0m     \x1b[2m(kök, sol, sağ)\x1b[0m               ");
+    preorderYaz(a->kok);
+    printf("\n  \x1b[1mPostorder\x1b[0m    \x1b[2m(sol, sağ, kök)\x1b[0m               ");
+    postorderYaz(a->kok, a->boyut);
+    printf("\n  \x1b[1mSeviye sırası\x1b[0m \x1b[2m(kuyrukla, her [] bir seviye)\x1b[0m ");
+    seviyeSirasiYaz(a->kok, a->boyut);
+    printf("\n");
+    free(liste);
 }
 
 /* ---------- Dogrulama ----------
