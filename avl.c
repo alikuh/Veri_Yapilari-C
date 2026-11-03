@@ -354,6 +354,181 @@ void agacSil(Agac *a)
     a->boyut = 0;
 }
 
+/* ---------- Cizim ----------
+ * Her dugumun sutunu inorder sirasindan gelir: kucuk sayi solda, buyuk sagda.
+ * Satiri derinligidir. Aradaki satira ┌──┴──┐ baglantilari cizilir.
+ */
+
+#define TUVAL_YUK 80
+#define TUVAL_GEN 400
+
+typedef struct
+{
+    char metin[4]; /* tek bir UTF-8 harf */
+    int yazi;      /* 256 renk kodu, 0 = varsayilan */
+    int zemin;     /* -1 = yok */
+} Hucre;
+
+Hucre tuval[TUVAL_YUK][TUVAL_GEN];
+int tuvalSatir, tuvalSutun, hucreGenisligi;
+
+/* Isaretli dugumler: yeni eklenen, dondurulen, aranan... */
+int isaretDeger[8], isaretZemin[8], isaretSayisi = 0;
+
+void isaretleriTemizle()
+{
+    isaretSayisi = 0;
+}
+
+void isaretle(int deger, int zemin)
+{
+    if (isaretSayisi < 8)
+    {
+        isaretDeger[isaretSayisi] = deger;
+        isaretZemin[isaretSayisi++] = zemin;
+    }
+}
+
+int terminalGenisligi()
+{
+#ifdef _WIN32
+    CONSOLE_SCREEN_BUFFER_INFO bilgi;
+    if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &bilgi))
+        return bilgi.srWindow.Right - bilgi.srWindow.Left + 1;
+#endif
+    return 120;
+}
+
+void tuvalYaz(int satir, int sutun, const char *metin, int yazi, int zemin)
+{
+    if (satir < 0 || satir >= TUVAL_YUK || sutun < 0 || sutun >= TUVAL_GEN)
+        return;
+    snprintf(tuval[satir][sutun].metin, sizeof(tuval[satir][sutun].metin), "%s", metin);
+    tuval[satir][sutun].yazi = yazi;
+    tuval[satir][sutun].zemin = zemin;
+    if (satir + 1 > tuvalSatir)
+        tuvalSatir = satir + 1;
+    if (sutun + 1 > tuvalSutun)
+        tuvalSutun = sutun + 1;
+}
+
+/* Dugumu ve cocuklarina giden baglantilari tuvale yazar, dugumun orta sutununu doner */
+int yerlestir(Dugum *d, int derinlik, int *sira, int dengeli)
+{
+    if (d == NULL)
+        return -1;
+    int sol = yerlestir(d->sol, derinlik + 1, sira, dengeli);
+    int x = (*sira)++ * hucreGenisligi;
+    int orta = x + (hucreGenisligi - 1) / 2;
+    int sag = yerlestir(d->sag, derinlik + 1, sira, dengeli);
+
+    /* Renk dengeyi soyler: 0 beyaz, +-1 mavi, +-2 (dengesiz) kirmizi */
+    int b = dengeli ? denge(d) : 0;
+    int yazi = b == 0 ? 252 : (b == 1 || b == -1) ? 75 : 196;
+    int zemin = -1;
+    for (int i = 0; i < isaretSayisi; i++)
+        if (isaretDeger[i] == d->deger)
+        {
+            zemin = isaretZemin[i];
+            yazi = 16;
+        }
+
+    char etiket[16];
+    snprintf(etiket, sizeof(etiket), "%*d", hucreGenisligi - 1, d->deger);
+    for (int i = 0; etiket[i]; i++)
+    {
+        char harf[2] = {etiket[i], '\0'};
+        tuvalYaz(2 * derinlik, x + i, harf, yazi, zemin);
+    }
+
+    int satir = 2 * derinlik + 1;
+    if (sol >= 0)
+    {
+        tuvalYaz(satir, sol, "\xE2\x94\x8C", 240, -1); /* ┌ */
+        for (int i = sol + 1; i < orta; i++)
+            tuvalYaz(satir, i, "\xE2\x94\x80", 240, -1); /* ─ */
+    }
+    if (sag >= 0)
+    {
+        for (int i = orta + 1; i < sag; i++)
+            tuvalYaz(satir, i, "\xE2\x94\x80", 240, -1);
+        tuvalYaz(satir, sag, "\xE2\x94\x90", 240, -1); /* ┐ */
+    }
+    if (sol >= 0 && sag >= 0)
+        tuvalYaz(satir, orta, "\xE2\x94\xB4", 240, -1); /* ┴ */
+    else if (sol >= 0)
+        tuvalYaz(satir, orta, "\xE2\x94\x98", 240, -1); /* ┘ */
+    else if (sag >= 0)
+        tuvalYaz(satir, orta, "\xE2\x94\x94", 240, -1); /* └ */
+    return orta;
+}
+
+/* En uzun etiket ya en kucuk (eksi isaretli) ya da en buyuk degerdir:
+   agaci gezmeye gerek yok, en sola ve en saga inmek yeter. +1 bosluk icin. */
+int etiketGenisligi(Dugum *kok)
+{
+    Dugum *enKucuk = kok, *enBuyuk = kok;
+    while (enKucuk->sol != NULL)
+        enKucuk = enKucuk->sol;
+    while (enBuyuk->sag != NULL)
+        enBuyuk = enBuyuk->sag;
+    char tampon[16];
+    int a = snprintf(tampon, sizeof(tampon), "%d", enKucuk->deger);
+    int b = snprintf(tampon, sizeof(tampon), "%d", enBuyuk->deger);
+    return (a > b ? a : b) + 1;
+}
+
+/* Agaci ciz; ekrana sigmazsa bir satirlik ozet yazip 0 doner */
+int agacCiz(Agac *a)
+{
+    if (a->kok == NULL)
+    {
+        printf("  \x1b[2m(boş ağaç)\x1b[0m\n");
+        return 1;
+    }
+    hucreGenisligi = etiketGenisligi(a->kok);
+    if (hucreGenisligi < 3)
+        hucreGenisligi = 3;
+    int genislik = terminalGenisligi() - 4;
+    if (genislik > TUVAL_GEN)
+        genislik = TUVAL_GEN;
+    if ((long)a->boyut * hucreGenisligi > genislik || a->boyut > TUVAL_YUK / 2)
+    {
+        printf("  \x1b[2m(%d düğüm ekrana sığmıyor)\x1b[0m\n", a->boyut);
+        return 0;
+    }
+
+    for (int i = 0; i < TUVAL_YUK; i++)
+        for (int j = 0; j < TUVAL_GEN; j++)
+            tuval[i][j] = (Hucre){" ", 0, -1};
+    tuvalSatir = tuvalSutun = 0;
+    int sira = 0;
+    yerlestir(a->kok, 0, &sira, a->dengeli);
+
+    for (int i = 0; i < tuvalSatir; i++)
+    {
+        printf("  ");
+        int sonYazi = -2, sonZemin = -2;
+        for (int j = 0; j < tuvalSutun; j++)
+        {
+            Hucre *h = &tuval[i][j];
+            if (h->yazi != sonYazi || h->zemin != sonZemin)
+            {
+                printf("\x1b[0m");
+                if (h->zemin >= 0)
+                    printf("\x1b[48;5;%dm", h->zemin);
+                if (h->yazi > 0)
+                    printf("\x1b[38;5;%dm", h->yazi);
+                sonYazi = h->yazi;
+                sonZemin = h->zemin;
+            }
+            printf("%s", h->metin);
+        }
+        printf("\x1b[0m\n");
+    }
+    return 1;
+}
+
 /* ---------- Gezinme ---------- */
 
 /* Inorder (sol, kok, sag) ozyinelemesiz: aciklanmamis dugumler yiginda bekler.
@@ -481,7 +656,13 @@ int main(int argc, char *argv[])
     else
     {
         ekraniTemizle();
-        printf("\x1b[1;97mDengeli Ağaç\x1b[0m\n");
+        printf("\x1b[1;97mDengeli Ağaç\x1b[0m\n\n");
+        Agac a;
+        agacBaslat(&a, 1);
+        for (int i = 1; i <= 15; i++)
+            agacaEkle(&a, i);
+        agacCiz(&a);
+        agacSil(&a);
     }
     fflush(stdout);
     return sonuc;
