@@ -365,8 +365,9 @@ typedef struct
 Hucre tuval[TUVAL_YUK][TUVAL_GEN];
 int tuvalSatir, tuvalSutun, hucreGenisligi;
 
-/* Isaretli dugumler: yeni eklenen, dondurulen, aranan... */
-int isaretDeger[8], isaretZemin[8], isaretSayisi = 0;
+/* Isaretli dugumler: yeni eklenen, dondurulen, arama yolu... */
+#define MAKS_ISARET MAKS_DERINLIK
+int isaretDeger[MAKS_ISARET], isaretZemin[MAKS_ISARET], isaretSayisi = 0;
 
 void isaretleriTemizle()
 {
@@ -375,7 +376,7 @@ void isaretleriTemizle()
 
 void isaretle(int deger, int zemin)
 {
-    if (isaretSayisi < 8)
+    if (isaretSayisi < MAKS_ISARET)
     {
         isaretDeger[isaretSayisi] = deger;
         isaretZemin[isaretSayisi++] = zemin;
@@ -535,7 +536,9 @@ const char *donmeAdi[] = {
 
 const char *gosteriBasligi = "";
 int kareSuresi = 900;
-int sonEklenen = 0; /* dondurme karesinde hangi eklemenin dengeyi bozdugunu gostermek icin */
+/* Dondurme karesinde dengeyi hangi islemin bozdugunu gostermek icin */
+int sonIslemDegeri = 0;
+const char *sonIslemFiili = "eklenince";
 
 /* Seviye seviye gezerek yukseklik: kuyruga bir seviyenin dugumleri girer, cikarken
    cocuklari eklenir. Siradan BST'de yukseklik alani tutulmadigi icin gerekli. */
@@ -585,9 +588,9 @@ void donmeyiGoster(Agac *a, Dugum *dugum, int asama, int tur)
     {
         /* Dondurmeden once ust dugumlerin yuksekligi henuz guncel degil: kendi dengesini hesapla */
         isaretle(dugum->deger, 196);
-        isaretle(sonEklenen, 46);
-        snprintf(mesaj, sizeof(mesaj), "%d eklenince \x1b[1;91m%d dengesiz (denge %+d).\x1b[0m %s", sonEklenen, dugum->deger,
-                 denge(dugum), donmeAdi[tur]);
+        isaretle(sonIslemDegeri, 46);
+        snprintf(mesaj, sizeof(mesaj), "%d %s \x1b[1;91m%d dengesiz (denge %+d).\x1b[0m %s", sonIslemDegeri, sonIslemFiili,
+                 dugum->deger, denge(dugum), donmeAdi[tur]);
     }
     else
     {
@@ -605,7 +608,8 @@ void ekleVeGoster(Agac *a, const int *sayilar, int n)
     donmeBildirimi = donmeyiGoster;
     for (int i = 0; i < n; i++)
     {
-        sonEklenen = sayilar[i];
+        sonIslemDegeri = sayilar[i];
+        sonIslemFiili = "eklenince";
         agacaEkle(a, sayilar[i]);
         isaretleriTemizle();
         isaretle(sayilar[i], 46);
@@ -935,6 +939,176 @@ int testKomutu()
     return hata ? 1 : 0;
 }
 
+/* ---------- Etkilesimli mod ---------- */
+
+#define EN_KUCUK_DEGER -9999
+#define EN_BUYUK_DEGER 99999
+
+void oynaYardim()
+{
+    printf("\n  \x1b[1mekle\x1b[0m 5 8 13     sayı(lar) ekle\n"
+           "  \x1b[1msil\x1b[0m 8           sayı sil\n"
+           "  \x1b[1mara\x1b[0m 13          izlenen yolu göster\n"
+           "  \x1b[1mrastgele\x1b[0m 10     rastgele 10 sayı ekle\n"
+           "  \x1b[1mgez\x1b[0m             dört gezinme sırası\n"
+           "  \x1b[1mtemizle\x1b[0m         ağacı boşalt\n"
+           "  \x1b[1mcik\x1b[0m             çık\n");
+}
+
+/* Metinden sayi oku; gecersizse 0 doner */
+int sayiOku(const char *metin, int *sayi)
+{
+    char *son;
+    long deger = strtol(metin, &son, 10);
+    if (son == metin || *son != '\0' || deger < EN_KUCUK_DEGER || deger > EN_BUYUK_DEGER)
+        return 0;
+    *sayi = (int)deger;
+    return 1;
+}
+
+/* Kokten degere giden yolu isaretler, karsilastirma sayisini doner */
+int aramaYoluIsaretle(Agac *a, int deger, int *bulundu)
+{
+    int adim = 0;
+    *bulundu = 0;
+    isaretleriTemizle();
+    for (Dugum *d = a->kok; d != NULL; d = deger < d->deger ? d->sol : d->sag)
+    {
+        adim++;
+        if (d->deger == deger)
+        {
+            isaretle(d->deger, 46);
+            *bulundu = 1;
+            break;
+        }
+        isaretle(d->deger, 39);
+    }
+    return adim;
+}
+
+void oyna()
+{
+    Agac a;
+    agacBaslat(&a, 1);
+    char satir[512], mesaj[256] = "Bir komut yaz. Yardım için: yardim";
+    gosteriBasligi = "Kendi ağacın";
+    donmeBildirimi = donmeyiGoster;
+    kareSuresi = 0;
+    kareGoster(&a, mesaj);
+
+    while (1)
+    {
+        printf("\n\x1b[1;96m>\x1b[0m ");
+        fflush(stdout);
+        if (fgets(satir, sizeof(satir), stdin) == NULL)
+            break;
+        satir[strcspn(satir, "\r\n")] = '\0';
+
+        char *komut = strtok(satir, " \t");
+        if (komut == NULL)
+            continue;
+
+        kareSuresi = 700; /* dondurme kareleri izlenebilsin */
+        isaretleriTemizle();
+        mesaj[0] = '\0';
+
+        if (strcmp(komut, "ekle") == 0 || strcmp(komut, "sil") == 0)
+        {
+            int ekle = komut[0] == 'e', sayi, yapilan = 0;
+            for (char *s = strtok(NULL, " \t,"); s != NULL; s = strtok(NULL, " \t,"))
+            {
+                if (!sayiOku(s, &sayi))
+                {
+                    snprintf(mesaj, sizeof(mesaj), "\x1b[1;91m\"%s\" geçerli bir sayı değil\x1b[0m (%d..%d)", s,
+                             EN_KUCUK_DEGER, EN_BUYUK_DEGER);
+                    break;
+                }
+                sonIslemDegeri = sayi;
+                sonIslemFiili = ekle ? "eklenince" : "silinince";
+                int oldu = ekle ? agacaEkle(&a, sayi) : agactanSil(&a, sayi);
+                yapilan += oldu;
+                isaretleriTemizle();
+                if (ekle)
+                    isaretle(sayi, 46);
+                snprintf(mesaj, sizeof(mesaj), oldu ? (ekle ? "\x1b[1;92m%d eklendi.\x1b[0m" : "\x1b[1;92m%d silindi.\x1b[0m")
+                                                  : (ekle ? "%d zaten var." : "%d ağaçta yok."),
+                         sayi);
+            }
+            if (mesaj[0] == '\0')
+                snprintf(mesaj, sizeof(mesaj), "Hangi sayı? Örnek: %s 5 8 13", komut);
+        }
+        else if (strcmp(komut, "ara") == 0)
+        {
+            char *s = strtok(NULL, " \t");
+            int sayi, bulundu;
+            if (s == NULL || !sayiOku(s, &sayi))
+            {
+                snprintf(mesaj, sizeof(mesaj), "Hangi sayı? Örnek: ara 13");
+            }
+            else
+            {
+                int adim = aramaYoluIsaretle(&a, sayi, &bulundu);
+                snprintf(mesaj, sizeof(mesaj), "%s%d %s\x1b[0m: %d karşılaştırma (yükseklik %d).", bulundu ? "\x1b[1;92m" : "\x1b[1;91m",
+                         sayi, bulundu ? "bulundu" : "yok", adim, agacYuksekligi(&a));
+            }
+        }
+        else if (strcmp(komut, "rastgele") == 0)
+        {
+            char *s = strtok(NULL, " \t");
+            int adet = 10, eklenen = 0, deneme = 0;
+            if (s != NULL && (!sayiOku(s, &adet) || adet < 1 || adet > 30))
+                adet = 10;
+            kareSuresi = 250;
+            while (eklenen < adet && deneme++ < 1000)
+            {
+                int sayi = 1 + rand() % 99;
+                sonIslemDegeri = sayi;
+                sonIslemFiili = "eklenince";
+                if (agacaEkle(&a, sayi))
+                {
+                    eklenen++;
+                    isaretleriTemizle();
+                    isaretle(sayi, 46);
+                    snprintf(mesaj, sizeof(mesaj), "\x1b[1;92m%d eklendi.\x1b[0m", sayi);
+                    kareGoster(&a, mesaj);
+                }
+            }
+            snprintf(mesaj, sizeof(mesaj), "%d rastgele sayı eklendi.", eklenen);
+            isaretleriTemizle();
+        }
+        else if (strcmp(komut, "gez") == 0)
+        {
+            kareGoster(&a, "");
+            gezinmeleriYaz(&a);
+            continue;
+        }
+        else if (strcmp(komut, "temizle") == 0)
+        {
+            agacSil(&a);
+            snprintf(mesaj, sizeof(mesaj), "Ağaç boşaltıldı.");
+        }
+        else if (strcmp(komut, "yardim") == 0 || strcmp(komut, "?") == 0)
+        {
+            oynaYardim();
+            continue;
+        }
+        else if (strcmp(komut, "cik") == 0 || strcmp(komut, "q") == 0)
+        {
+            break;
+        }
+        else
+        {
+            snprintf(mesaj, sizeof(mesaj), "\"%s\" komutunu bilmiyorum. Yardım için: yardim", komut);
+        }
+
+        kareSuresi = 0;
+        kareGoster(&a, mesaj);
+        isaretleriTemizle();
+    }
+    donmeBildirimi = NULL;
+    agacSil(&a);
+}
+
 int main(int argc, char *argv[])
 {
     terminalHazirla();
@@ -947,6 +1121,11 @@ int main(int argc, char *argv[])
     {
         int n = argc > 2 ? atoi(argv[2]) : 20000;
         yarisKomutu(n > 0 ? n : 20000);
+    }
+    else if (argc > 1 && strcmp(argv[1], "oyna") == 0)
+    {
+        srand((unsigned)time(NULL));
+        oyna();
     }
     else
     {
