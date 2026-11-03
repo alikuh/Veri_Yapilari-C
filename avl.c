@@ -123,6 +123,118 @@ Dugum *solaDondur(Dugum *x)
     return y;
 }
 
+/* ---------- Agac ---------- */
+
+#define MAKS_DERINLIK 64 /* AVL yuksekligi 1.44 log2(n)'i gecmez: 64, 2^40 dugume yeter */
+
+enum
+{
+    DONME_LL,
+    DONME_RR,
+    DONME_LR,
+    DONME_RL
+};
+
+typedef struct
+{
+    Dugum *kok;
+    int boyut;
+    int dengeli;          /* 0 ise siradan ikili arama agaci: dondurme yapmaz,
+                             dugumlerin yukseklik alani da guncellenmez */
+    long long karsilastirma;
+    long donme[4];
+} Agac;
+
+void agacBaslat(Agac *a, int dengeli)
+{
+    memset(a, 0, sizeof(*a));
+    a->dengeli = dengeli;
+}
+
+/* bag: dengesiz dugumu gosteren isaretci (ebeveynin sol/sag alani ya da kok).
+   Dondurulen alt agacin yeni koku dogrudan bu baglantiya yazilir. */
+void dengele(Agac *a, Dugum **bag)
+{
+    Dugum *d = *bag;
+    int b = denge(d);
+    if (b > 1)
+    {
+        if (denge(d->sol) < 0)
+        {
+            d->sol = solaDondur(d->sol); /* sol-sag: once sola, sonra saga */
+            a->donme[DONME_LR]++;
+        }
+        else
+        {
+            a->donme[DONME_LL]++;
+        }
+        *bag = sagaDondur(d);
+    }
+    else if (b < -1)
+    {
+        if (denge(d->sag) > 0)
+        {
+            d->sag = sagaDondur(d->sag); /* sag-sol: once saga, sonra sola */
+            a->donme[DONME_RL]++;
+        }
+        else
+        {
+            a->donme[DONME_RR]++;
+        }
+        *bag = solaDondur(d);
+    }
+}
+
+/* Inerken gecilen baglantilar yigina atilir; ekledikten sonra yigindan cekerek
+   yukari cikilir, yukseklikler guncellenir, gerekirse dondurulur.
+   Ozyineleme yok: dengesiz agacta da yigin tasmaz. Deger zaten varsa 0 doner. */
+int agacaEkle(Agac *a, int deger)
+{
+    Dugum **sabitYigin[MAKS_DERINLIK];
+    Dugum ***yigin = sabitYigin;
+    int tepe = 0, kapasite = MAKS_DERINLIK;
+
+    Dugum **bag = &a->kok;
+    while (*bag != NULL)
+    {
+        a->karsilastirma++;
+        if (deger == (*bag)->deger)
+        {
+            if (yigin != sabitYigin)
+                free(yigin);
+            return 0;
+        }
+        if (a->dengeli)
+        {
+            if (tepe == kapasite)
+            {
+                /* Dengeli agacta olmaz; yine de sinir koymayalim */
+                Dugum ***yeni = malloc(2 * kapasite * sizeof(Dugum **));
+                memcpy(yeni, yigin, tepe * sizeof(Dugum **));
+                if (yigin != sabitYigin)
+                    free(yigin);
+                yigin = yeni;
+                kapasite *= 2;
+            }
+            yigin[tepe++] = bag; /* push */
+        }
+        bag = deger < (*bag)->deger ? &(*bag)->sol : &(*bag)->sag;
+    }
+    *bag = dugumOlustur(deger);
+    a->boyut++;
+
+    while (tepe > 0)
+    {
+        Dugum **b = yigin[--tepe]; /* pop */
+        yukseklikGuncelle(*b);
+        if (denge(*b) > 1 || denge(*b) < -1)
+            dengele(a, b);
+    }
+    if (yigin != sabitYigin)
+        free(yigin);
+    return 1;
+}
+
 int main()
 {
     terminalHazirla();
