@@ -125,3 +125,35 @@ CSV biçimi: ilk satır `hayvan,soru1,soru2`, diğer satırlar `Kedi,e,h`. Eğit
 | İkili karar ağacı | Sorular iç düğüm, hayvanlar yaprak; preorder ile dosyaya yazılır |
 | Yığın | Sorulan soruların yolu, çelişki bulan DFS |
 | Hash tablosu (zincirleme) | Yazım farkına rağmen bilinen hayvanı `O(1)` bulma |
+
+## avl.c – Dengeli Ağaç 🌳
+
+Sıralı sayılar sıradan bir ikili arama ağacını bağlı listeye çevirir. AVL ağacı ise her eklemede kendini döndürerek dengeler. Program ikisini gözünün önünde yarıştırır:
+
+1. 1'den 12'ye kadar sayılar sıradan ağaçta merdivene dönüşür (yükseklik 12), AVL'de 4 seviyede kalır.
+2. Dört döndürme türü (Sol-Sol, Sağ-Sağ, Sol-Sağ, Sağ-Sol) canlı gösterilir. Dengesiz düğüm kırmızı, yeni alt ağaç kökü sarı, düğüm rengi de denge faktörünü gösterir.
+3. Son ağaç dört farklı sırayla gezilir: inorder, preorder, postorder ve seviye sırası.
+
+```
+gcc -Wall -O2 avl.c -o avl.exe
+.\avl.exe              # gösteri
+.\avl.exe oyna         # kendi sayılarını ekle, sil, ara (ekle 5 8 13, sil 8, ara 13, rastgele 10, gez)
+.\avl.exe yaris 20000  # iki ağacı yarıştır
+.\avl.exe test         # 300.000 rastgele işlemle doğruluk testi
+```
+
+`yaris 20000` sonucu:
+
+| | Sıralı: yükseklik | Sıralı: arama başına karşılaştırma | Karışık: yükseklik | Karışık: arama başına karşılaştırma |
+|---|---|---|---|---|
+| Sıradan ağaç | 20000 | 10000,5 | 33 | 18,0 |
+| AVL ağacı | 15 | 13,4 | 17 | 13,6 |
+
+Karışık veride sıradan ağaç zaten makul yüksekliktedir ve döndürme yapmadığı için eklemede biraz daha hızlıdır. AVL'nin farkı en kötü durumda ortaya çıkar.
+
+| Veri yapısı | Nerede |
+|---|---|
+| AVL ağacı | Yükseklik ve denge faktörüyle dört tür döndürme |
+| Bağlantı yığını (`Dugum **`) | Özyinelemesiz ekleme/silme, döndürme doğrudan ebeveyn bağlantısına yazılır |
+| Yığın | Inorder (tek yığın) ve postorder (iki yığın) gezinme |
+| Kuyruk | Seviye sırası ve yükseklik ölçümü |
