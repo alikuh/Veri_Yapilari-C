@@ -185,14 +185,64 @@ void dengele(Agac *a, Dugum **bag)
     }
 }
 
-/* Inerken gecilen baglantilar yigina atilir; ekledikten sonra yigindan cekerek
-   yukari cikilir, yukseklikler guncellenir, gerekirse dondurulur.
-   Ozyineleme yok: dengesiz agacta da yigin tasmaz. Deger zaten varsa 0 doner. */
+/* ---------- Baglanti yigini ----------
+ * Agacta inerken gecilen baglantilar (Dugum **) tutulur. Islemden sonra yigindan
+ * cekerek yukari cikilir: yukseklikler guncellenir, gerekirse dondurulur.
+ * Ozyineleme olmadigi icin dengesiz agacta bile program yigini tasmaz.
+ */
+
+typedef struct
+{
+    Dugum ***veri;
+    int tepe;
+    int kapasite;
+    Dugum **sabit[MAKS_DERINLIK]; /* cogu zaman yeter, malloc gerekmez */
+} BagYigini;
+
+void bagYiginiBaslat(BagYigini *y)
+{
+    y->veri = y->sabit;
+    y->tepe = 0;
+    y->kapasite = MAKS_DERINLIK;
+}
+
+void bagEkle(BagYigini *y, Dugum **bag) /* push */
+{
+    if (y->tepe == y->kapasite)
+    {
+        Dugum ***yeni = malloc(2 * y->kapasite * sizeof(Dugum **));
+        memcpy(yeni, y->veri, y->tepe * sizeof(Dugum **));
+        if (y->veri != y->sabit)
+            free(y->veri);
+        y->veri = yeni;
+        y->kapasite *= 2;
+    }
+    y->veri[y->tepe++] = bag;
+}
+
+void bagYiginiBitir(BagYigini *y)
+{
+    if (y->veri != y->sabit)
+        free(y->veri);
+}
+
+/* Yigindaki her baglantiyi alttan uste dengele */
+void yukariDengele(Agac *a, BagYigini *y)
+{
+    while (y->tepe > 0)
+    {
+        Dugum **b = y->veri[--y->tepe]; /* pop */
+        yukseklikGuncelle(*b);
+        if (denge(*b) > 1 || denge(*b) < -1)
+            dengele(a, b);
+    }
+}
+
+/* Deger zaten varsa 0 doner */
 int agacaEkle(Agac *a, int deger)
 {
-    Dugum **sabitYigin[MAKS_DERINLIK];
-    Dugum ***yigin = sabitYigin;
-    int tepe = 0, kapasite = MAKS_DERINLIK;
+    BagYigini yigin;
+    bagYiginiBaslat(&yigin);
 
     Dugum **bag = &a->kok;
     while (*bag != NULL)
@@ -200,39 +250,108 @@ int agacaEkle(Agac *a, int deger)
         a->karsilastirma++;
         if (deger == (*bag)->deger)
         {
-            if (yigin != sabitYigin)
-                free(yigin);
+            bagYiginiBitir(&yigin);
             return 0;
         }
         if (a->dengeli)
-        {
-            if (tepe == kapasite)
-            {
-                /* Dengeli agacta olmaz; yine de sinir koymayalim */
-                Dugum ***yeni = malloc(2 * kapasite * sizeof(Dugum **));
-                memcpy(yeni, yigin, tepe * sizeof(Dugum **));
-                if (yigin != sabitYigin)
-                    free(yigin);
-                yigin = yeni;
-                kapasite *= 2;
-            }
-            yigin[tepe++] = bag; /* push */
-        }
+            bagEkle(&yigin, bag);
         bag = deger < (*bag)->deger ? &(*bag)->sol : &(*bag)->sag;
     }
     *bag = dugumOlustur(deger);
     a->boyut++;
 
-    while (tepe > 0)
-    {
-        Dugum **b = yigin[--tepe]; /* pop */
-        yukseklikGuncelle(*b);
-        if (denge(*b) > 1 || denge(*b) < -1)
-            dengele(a, b);
-    }
-    if (yigin != sabitYigin)
-        free(yigin);
+    yukariDengele(a, &yigin);
+    bagYiginiBitir(&yigin);
     return 1;
+}
+
+/* Deger yoksa 0 doner. Iki cocuklu dugumde sag alt agacin en kucugu (inorder
+   ardili) yerine gecer. Eklemeden farkli olarak birden cok dondurme gerekebilir. */
+int agactanSil(Agac *a, int deger)
+{
+    BagYigini yigin;
+    bagYiginiBaslat(&yigin);
+
+    Dugum **bag = &a->kok;
+    while (*bag != NULL && (*bag)->deger != deger)
+    {
+        a->karsilastirma++;
+        if (a->dengeli)
+            bagEkle(&yigin, bag);
+        bag = deger < (*bag)->deger ? &(*bag)->sol : &(*bag)->sag;
+    }
+    if (*bag == NULL)
+    {
+        bagYiginiBitir(&yigin);
+        return 0;
+    }
+
+    Dugum *d = *bag;
+    if (d->sol != NULL && d->sag != NULL)
+    {
+        if (a->dengeli)
+            bagEkle(&yigin, bag);
+        Dugum **ardil = &d->sag;
+        while ((*ardil)->sol != NULL)
+        {
+            if (a->dengeli)
+                bagEkle(&yigin, ardil);
+            ardil = &(*ardil)->sol;
+        }
+        Dugum *s = *ardil;
+        d->deger = s->deger;
+        *ardil = s->sag;
+        free(s);
+    }
+    else
+    {
+        *bag = d->sol != NULL ? d->sol : d->sag;
+        free(d);
+    }
+    a->boyut--;
+
+    yukariDengele(a, &yigin);
+    bagYiginiBitir(&yigin);
+    return 1;
+}
+
+/* Bulursa 1 doner; karsilastirmalar sayilir */
+int agactaAra(Agac *a, int deger)
+{
+    Dugum *d = a->kok;
+    while (d != NULL)
+    {
+        a->karsilastirma++;
+        if (deger == d->deger)
+            return 1;
+        d = deger < d->deger ? d->sol : d->sag;
+    }
+    return 0;
+}
+
+/* Ozyinelemesiz silme: sol cocuk varsa saga dondurerek agaci dugum dugum sok.
+   Bagli listeye donmus 100.000 dugumluk agacta bile yigin tasmaz. */
+void agacSil(Agac *a)
+{
+    Dugum *d = a->kok;
+    while (d != NULL)
+    {
+        if (d->sol != NULL)
+        {
+            Dugum *sol = d->sol;
+            d->sol = sol->sag;
+            sol->sag = d;
+            d = sol;
+        }
+        else
+        {
+            Dugum *sag = d->sag;
+            free(d);
+            d = sag;
+        }
+    }
+    a->kok = NULL;
+    a->boyut = 0;
 }
 
 int main()
