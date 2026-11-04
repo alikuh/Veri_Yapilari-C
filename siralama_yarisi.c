@@ -305,6 +305,59 @@ void hizliSirala(Siralayici *s)
     }
 }
 
+/* Yigin (heap): dizi yerinde max-heap yapilir (i. elemanin cocuklari 2i+1, 2i+2),
+   en buyuk eleman kokten sona alinir, heap bir kucultulur. Ek bellek O(1),
+   en kotu durumda bile O(n log n). */
+void asagiSuz(Siralayici *s, int i, int boyut)
+{
+    while (1)
+    {
+        int sol = 2 * i + 1, sag = sol + 1, enBuyuk = i;
+        if (sol < boyut && kucukMu(s, enBuyuk, sol))
+            enBuyuk = sol;
+        if (sag < boyut && kucukMu(s, enBuyuk, sag))
+            enBuyuk = sag;
+        if (enBuyuk == i)
+            return;
+        degistir(s, i, enBuyuk);
+        i = enBuyuk;
+    }
+}
+
+void yiginSirala(Siralayici *s)
+{
+    for (int i = s->n / 2 - 1; i >= 0; i--) /* alttan uste heap kur: O(n) */
+        asagiSuz(s, i, s->n);
+    for (int son = s->n - 1; son > 0; son--)
+    {
+        degistir(s, 0, son);
+        asagiSuz(s, 0, son);
+    }
+}
+
+/* Shell: once birbirinden uzak elemanlar eklemeli siralanir, aralik daralir,
+   son tur siradan eklemeli siralamadir ama dizi artik neredeyse siralidir.
+   Araliklar Ciura'nin deneyle buldugu dizi. */
+void shellSirala(Siralayici *s)
+{
+    static const int araliklar[] = {1750, 701, 301, 132, 57, 23, 10, 4, 1};
+    for (int k = 0; k < (int)(sizeof(araliklar) / sizeof(araliklar[0])); k++)
+    {
+        int h = araliklar[k];
+        for (int i = h; i < s->n; i++)
+        {
+            int anahtar = s->a[i], j = i;
+            while (j >= h && degerKucukMu(s, anahtar, s->a[j - h], i, j - h))
+            {
+                yaz(s, j, s->a[j - h]);
+                j -= h;
+            }
+            if (j != i)
+                yaz(s, j, anahtar);
+        }
+    }
+}
+
 /* ---------- Algoritma tablosu ---------- */
 
 typedef struct
@@ -321,6 +374,8 @@ Algoritma algoritmalar[] = {
     {"Eklemeli", "O(n²)", eklemeliSirala, 1},
     {"Birleştirme", "O(n log n)", birlestirmeSirala, 0},
     {"Hızlı", "O(n log n)", hizliSirala, 0},
+    {"Yığın", "O(n log n)", yiginSirala, 0},
+    {"Shell", "~O(n^1.3)", shellSirala, 0},
 };
 #define ALGORITMA_SAYISI (int)(sizeof(algoritmalar) / sizeof(algoritmalar[0]))
 
