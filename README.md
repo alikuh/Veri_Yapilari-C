@@ -235,3 +235,44 @@ Süreler bu bilgisayarda, sayaç işlemleri dahil ölçülmüştür.
 | Max-heap (dizide) | Yığın sıralaması |
 | Bağlı liste kuyrukları | Radix sıralamanın kararlı kovaları |
 | Yardımcı dizi | Birleştirme sıralaması |
+
+## dans.c – Dans Eden Bağlar 💃
+
+Knuth'un Dancing Links yapısı ve Algoritma X'i. Matrisin her 1'i dört yönlü, dairesel, çift bağlı listelerde durur. Listeden çıkarılan düğüm kendi bağlarını unutmaz, geri takmak için iki atama yeter. Geri izleme bu yüzden bellek ayırmadan, sadece bağları oynatarak ilerler. Aynı motor üç bulmacayı da "tam örtü" (exact cover) problemine çevirip çözer.
+
+```
+gcc -Wall -O2 dans.c -o dans.exe
+.\dans.exe                         # tanıtım: her çalıştırmada başka bir 6x10 döşeme
+.\dans.exe sudoku                  # Arto Inkala'nın "dünyanın en zor sudokusu"
+.\dans.exe sudoku uret             # tek çözümlü, minimal yeni bulmaca (tohumla tekrarlanır)
+.\dans.exe vezir 12                # 12 vezir: 14.200 çözüm
+.\dans.exe pentomino 8x8 say       # ortası delik satranç tahtası: 65 döşeme
+.\dans.exe izle sudoku             # aramayı canlı izle (izle 6x10, izle 3x20 ...)
+.\dans.exe test                    # 20 kontrol
+```
+
+| Bulmaca | Sütunlar | Satırlar |
+|---|---|---|
+| Sudoku | 324 birincil: hücre dolu, satırda/kolonda/kutuda rakam var | "(r,c)'ye d yaz" |
+| N vezir | 2n birincil (satır, kolon) + 4n-2 ikincil (köşegenler en fazla bir kez) | "(r,c)'ye vezir koy" |
+| Pentomino | 12 parça + 60 hücre | "parça p, yön y, köşe (r,c)": 6x10'da 2056 satır |
+
+Pentomino sayarken Knuth'un hilesi kullanılır. X parçası döndürülünce değişmediği için merkezi tahtanın simetri bakımından temel bölgesine sabitlenir. Böylece her döşeme 4 (kare tahtada 8) kez değil, bir kez bulunur. Merkezi simetri ekseni üzerine düşen çözümler eksene göre aynasıyla birlikte iki kez bulunur, bunlar ağırlıkla düzeltilir. 3x20'de 4 çözüm bulunur ama farklı döşeme 2'dir.
+
+| Tahta | Farklı döşeme | Simetrikler dahil | Süre |
+|---|---|---|---|
+| 6x10 | 2.339 | 9.356 | 1,7 sn |
+| 5x12 | 1.010 | 4.040 | 1,4 sn |
+| 4x15 | 368 | 1.472 | 0,4 sn |
+| 3x20 | 2 | 8 | 0,03 sn |
+| 8x8 (ortası boş) | 65 | 520 | 0,1 sn |
+
+Bütün sayılar bilinen değerlerle aynı. Test ayrıca hilesiz kaba sayımın da aynı sonucu verdiğini kontrol eder. Inkala sudokusu 2.740 arama düğümünde, tekillik kontrolü dahil yaklaşık 1,5 ms'de çözülür. Üreticinin bulmacaları 23–25 ipuçludur ve genelde 100 düğüm civarında çözülür. Süreler bu bilgisayarda ölçülmüştür.
+
+| Veri yapısı | Nerede |
+|---|---|
+| Dört yönlü dairesel çift bağlı liste (indisli) | Seyrek tam örtü matrisi |
+| Sütun başlıkları + boy sayaçları | En az seçenekli sütunu seçme (dallanmayı azaltır) |
+| Özyineleme yığını | Algoritma X geri izlemesi |
+| Ardışık dizi + başlangıç indisleri | Satırları toplayıp karışık sırada ekleme |
+| Geri çağırma fonksiyonları | Çözüm bulununca ve her adımda (canlı izleme) |
