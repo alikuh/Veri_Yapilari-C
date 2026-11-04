@@ -911,10 +911,12 @@ typedef struct
     const char *ad;
     int R, C;
     int delikli; /* 8x8: ortadaki 2x2 bos */
+    long long bilinen; /* bilinen farkli cozum sayisi */
 } Tahta;
 
 const Tahta TAHTALAR[] = {
-    {"6x10", 6, 10, 0}, {"5x12", 5, 12, 0}, {"4x15", 4, 15, 0}, {"3x20", 3, 20, 0}, {"8x8", 8, 8, 1}};
+    {"6x10", 6, 10, 0, 2339}, {"5x12", 5, 12, 0, 1010}, {"4x15", 4, 15, 0, 368},
+    {"3x20", 3, 20, 0, 2}, {"8x8", 8, 8, 1, 65}};
 #define TAHTA_SAYISI 5
 #define TAHTA_EN 20
 
@@ -947,7 +949,71 @@ typedef struct
     int harfli[TAHTA_EN][TAHTA_EN];  /* parcanin harfi bu hucreye yazilir */
     int ilk[TAHTA_EN][TAHTA_EN], ilkHarfli[TAHTA_EN][TAHTA_EN];
     int dogru;                       /* her cozum tahtayi tam kapliyor mu */
+    int kisit;                       /* X parcasi sadece temel bolgede */
+    int grupBoyu;                    /* tahtanin simetri sayisi: 4 ya da 8 */
+    int agirlik[TAHTA_EN][TAHTA_EN]; /* X merkezi burdaysa cozum kac cozume bedel */
+    long long toplam;                /* simetrik esleri dahil cozum sayisi */
 } Pento;
+
+/* ---------- Simetri ----------
+ * Bir dikdortgenin 4 simetrisi var (ozdeslik, iki ayna, 180 derece); kare
+ * tahtada 8. Her cozumun simetrik esleri de cozumdur, yani ayni dosemeyi
+ * 4 (ya da 8) kez saymak bosuna is. Knuth'un hilesi: X parcasi donunce
+ * degismez, o yuzden onun merkezini tahtanin "temel bolgesine" sabitle.
+ * Temel bolge: her hucre yorungesinden (simetri goruntuleri) en kucuk indisli
+ * olani. Merkez bir simetri ekseni uzerindeyse (yorungesi kucukse) cozum o
+ * eksene gore aynasi ile birlikte iki kez bulunur; agirlik G/|sabitleyen|
+ * bunu duzeltir: toplam = agirliklarin toplami, farkli = toplam / G. */
+
+void simetriGoruntusu(const Tahta *t, int g, int r, int c, int *rr, int *cc)
+{
+    int R = t->R, C = t->C;
+    switch (g)
+    {
+    case 0: *rr = r; *cc = c; break;
+    case 1: *rr = R - 1 - r; *cc = c; break;
+    case 2: *rr = r; *cc = C - 1 - c; break;
+    case 3: *rr = R - 1 - r; *cc = C - 1 - c; break;
+    case 4: *rr = c; *cc = r; break;                 /* kosegen (sadece kare) */
+    case 5: *rr = C - 1 - c; *cc = R - 1 - r; break; /* ters kosegen */
+    case 6: *rr = c; *cc = R - 1 - r; break;         /* 90 derece */
+    default: *rr = C - 1 - c; *cc = r; break;        /* 270 derece */
+    }
+}
+
+void simetriHesapla(Pento *pt)
+{
+    const Tahta *t = pt->t;
+    int gecerli[8], G = 0;
+    for (int g = 0; g < (t->R == t->C ? 8 : 4); g++)
+    {
+        int tamam = 1;
+        for (int r = 0; r < t->R && tamam; r++)
+            for (int c = 0; c < t->C && tamam; c++)
+            {
+                int rr, cc;
+                simetriGoruntusu(t, g, r, c, &rr, &cc);
+                tamam = tahtaDeligi(t, r, c) == tahtaDeligi(t, rr, cc);
+            }
+        if (tamam)
+            gecerli[G++] = g;
+    }
+    pt->grupBoyu = G;
+    for (int r = 0; r < t->R; r++)
+        for (int c = 0; c < t->C; c++)
+        {
+            int enKucuk = r * t->C + c, sabit = 0;
+            for (int i = 0; i < G; i++)
+            {
+                int rr, cc;
+                simetriGoruntusu(t, gecerli[i], r, c, &rr, &cc);
+                if (rr * t->C + cc < enKucuk)
+                    enKucuk = rr * t->C + cc;
+                sabit += rr == r && cc == c;
+            }
+            pt->agirlik[r][c] = enKucuk == r * t->C + c ? G / sabit : 0;
+        }
+}
 
 /* Secilen ilk k satiri izgaraya dok */
 void pentoIzgaraKur(Pento *pt, Dlx *x, int k)
@@ -988,6 +1054,15 @@ void pentoBulundu(Dlx *x, int k, void *v)
         }
     if (k != 12 || kullanildi != 0xFFF)
         pt->dogru = 0;
+    int agirlik = 1;
+    if (pt->kisit)
+        for (int i = 0; i < k; i++)
+        {
+            int e = pt->etiket[dlxSecilenSatir(x, i)];
+            if (ETIKET_PARCA(e) == X_PARCASI)
+                agirlik = pt->agirlik[ETIKET_R(e) + 1][ETIKET_C(e) + 1];
+        }
+    pt->toplam += agirlik;
     if (x->cozumSayisi == 1)
     {
         memcpy(pt->ilk, pt->izgara, sizeof pt->ilk);
@@ -995,12 +1070,15 @@ void pentoBulundu(Dlx *x, int k, void *v)
     }
 }
 
-void pentoKur(Pento *pt, Dlx *x, const Tahta *t, int karistir)
+/* kisit: X parcasini temel bolgeyle sinirla (sayarken 4-8 kat hiz) */
+void pentoKur(Pento *pt, Dlx *x, const Tahta *t, int karistir, int kisit)
 {
     SatirListesi l = {0};
     memset(pt, 0, sizeof *pt);
     pt->t = t;
     pt->dogru = 1;
+    pt->kisit = kisit;
+    simetriHesapla(pt);
     int bos = 0;
     for (int r = 0; r < t->R; r++)
         for (int c = 0; c < t->C; c++)
@@ -1020,6 +1098,8 @@ void pentoKur(Pento *pt, Dlx *x, const Tahta *t, int karistir)
                         sigar = h >= 0;
                         s[j + 1] = 12 + h;
                     }
+                    if (sigar && kisit && p == X_PARCASI && pt->agirlik[r0 + 1][c0 + 1] == 0)
+                        sigar = 0; /* X'in merkezi temel bolge disinda */
                     if (sigar)
                         listeEkle(&l, s, 6, ETIKET(p, yi, r0, c0));
                 }
@@ -1051,15 +1131,15 @@ void pentoYaz(const Tahta *t, int izgara[TAHTA_EN][TAHTA_EN], int harfli[TAHTA_E
     }
 }
 
-void pentominoKomutu(const Tahta *t, int karistir)
+void pentominoKomutu(const Tahta *t, int karistir, int say)
 {
     Pento pt;
     Dlx x;
     if (karistir)
         srand((unsigned)time(NULL));
     double t0 = simdiMs();
-    pentoKur(&pt, &x, t, karistir);
-    dlxCoz(&x, 1);
+    pentoKur(&pt, &x, t, karistir, say);
+    dlxCoz(&x, say ? 0 : 1);
     double sure = simdiMs() - t0;
     printf("\n\x1b[1mPentomino %s\x1b[0m – 12 parça, %d kare%s\n\n", t->ad, x.birincil - 12,
            t->delikli ? " (ortadaki 2x2 boş)" : "");
@@ -1067,10 +1147,27 @@ void pentominoKomutu(const Tahta *t, int karistir)
         pentoYaz(t, pt.ilk, pt.ilkHarfli);
     else
         printf("   Çözüm bulunamadı.\n");
-    printf("\n   Arama düğümü      : %s\n", binlik(x.ziyaret));
+    printf("\n");
+    if (say)
+    {
+        long long farkli = pt.toplam / pt.grupBoyu;
+        printf("   Farklı döşeme     : \x1b[1m%s\x1b[0m", binlik(farkli));
+        if (farkli == t->bilinen)
+            printf("  \x1b[32m✓ bilinen değerle aynı\x1b[0m\n");
+        else
+            printf("  \x1b[31m✗ bilinen değer %s\x1b[0m\n", binlik(t->bilinen));
+        printf("   Simetrikler dahil : %s  (her döşemenin %d simetrik eşi var)\n", binlik(pt.toplam), pt.grupBoyu);
+        printf("   Bulunan           : %s  (X parçası tahtanın 1/%d'ine sabitlendi)\n",
+               binlik(x.cozumSayisi), pt.grupBoyu);
+        printf("   Kurallara uygun   : %s\n", pt.dogru ? "\x1b[32m✓ hepsi\x1b[0m" : "\x1b[31m✗ hatalı döşeme var\x1b[0m");
+    }
+    printf("   Arama düğümü      : %s\n", binlik(x.ziyaret));
     printf("   Bağ güncellemesi  : %s\n", binlik(x.guncelleme));
     printf("   Süre              : %.2f ms\n", sure);
     printf("   Matris            : %d satır × %d sütun\n", x.satirSayisi, x.birincil);
+    if (!say)
+        printf("   Hepsini saymak    : dans pentomino %s say\n", t->ad);
+    printf("\n");
     free(pt.etiket);
     dlxSerbest(&x);
 }
@@ -1095,7 +1192,7 @@ int main(int argc, char **argv)
     if (argc >= 2 && strcmp(argv[1], "pentomino") == 0)
     {
         const Tahta *t = &TAHTALAR[0];
-        int karistir = 0, parcalar = 0;
+        int karistir = 0, parcalar = 0, say = 0;
         for (int i = 2; i < argc; i++)
         {
             if (tahtaBul(argv[i]))
@@ -1104,6 +1201,8 @@ int main(int argc, char **argv)
                 karistir = 1;
             else if (strcmp(argv[i], "parcalar") == 0)
                 parcalar = 1;
+            else if (strcmp(argv[i], "say") == 0)
+                say = 1;
             else
             {
                 printf("Bilinmeyen seçenek: %s (tahtalar: 6x10 5x12 4x15 3x20 8x8)\n", argv[i]);
@@ -1113,7 +1212,7 @@ int main(int argc, char **argv)
         if (parcalar)
             parcalariYaz();
         else
-            pentominoKomutu(t, karistir);
+            pentominoKomutu(t, karistir, say);
     }
     else if (argc >= 2 && strcmp(argv[1], "vezir") == 0)
         vezirKomutu(argc >= 3 ? atoi(argv[2]) : 8);
