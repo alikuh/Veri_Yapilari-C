@@ -258,6 +258,130 @@ int dlxSaglamMi(const Dlx *x)
     return 1;
 }
 
+/* ---------- Algoritma X ----------
+ * Ortulmemis birincil sutun kalmadiysa cozum bulundu. Yoksa en az secenegi
+ * olan sutunu sec (Knuth'un S sezgisi: dallanmayi en aza indirir), onu ort,
+ * sirayla her satirini dene: satirin diger sutunlarini da ort, derine in,
+ * sonra ters sirada ac. Geri izleme hic bellek ayirmaz, sadece bag oynatir. */
+
+void ara(Dlx *x, int k)
+{
+    Dugum *d = x->d;
+    if (d[0].sag == 0)
+    {
+        x->cozumSayisi++;
+        if (x->bulundu)
+            x->bulundu(x, k, x->veri);
+        if (x->sinir && x->cozumSayisi >= x->sinir)
+            x->durdur = 1;
+        return;
+    }
+    x->ziyaret++;
+    int c = d[0].sag, enAz = x->boy[c];
+    for (int j = d[c].sag; j != 0 && enAz > 0; j = d[j].sag)
+        if (x->boy[j] < enAz)
+        {
+            c = j;
+            enAz = x->boy[j];
+        }
+    if (enAz == 0) /* bu sutunu kimse ortemiyor: cikmaz */
+        return;
+    ort(x, c);
+    for (int r = d[c].asagi; r != c && !x->durdur; r = d[r].asagi)
+    {
+        x->cozum[k] = r;
+        for (int j = d[r].sag; j != r; j = d[j].sag)
+            ort(x, d[j].sutun);
+        if (x->adim)
+            x->adim(x, k + 1, x->veri);
+        ara(x, k + 1);
+        for (int j = d[r].sol; j != r; j = d[j].sol)
+            ac(x, d[j].sutun);
+        if (x->adim)
+            x->adim(x, k, x->veri);
+    }
+    ac(x, c);
+}
+
+/* sinir > 0 ise o kadar cozum bulununca durur; yapi yine eski haline doner */
+long long dlxCoz(Dlx *x, long long sinir)
+{
+    x->sinir = sinir;
+    x->durdur = 0;
+    x->cozumSayisi = x->guncelleme = x->ziyaret = 0;
+    ara(x, 0);
+    return x->cozumSayisi;
+}
+
+/* k. derinlikte secilen satirin numarasi */
+int dlxSecilenSatir(const Dlx *x, int k)
+{
+    return x->d[x->cozum[k]].satir;
+}
+
+/* Satir ekleme sirasini karistirmak icin: once satirlari topla, sonra ekle */
+typedef struct
+{
+    int *sutun;   /* tum satirlarin sutunlari ardisik */
+    int *bas;     /* satir i: sutun[bas[i] .. bas[i+1]) */
+    int *etiket;  /* cagiranin satir bilgisi (ornegin hucre*9+rakam) */
+    int adet, sutunAdet, satirKap, sutunKap;
+} SatirListesi;
+
+void listeEkle(SatirListesi *l, const int *sutunlar, int k, int etiket)
+{
+    if (l->adet + 2 > l->satirKap)
+    {
+        l->satirKap = l->satirKap ? l->satirKap * 2 : 256;
+        l->bas = realloc(l->bas, l->satirKap * sizeof(int));
+        l->etiket = realloc(l->etiket, l->satirKap * sizeof(int));
+    }
+    while (l->sutunAdet + k > l->sutunKap)
+    {
+        l->sutunKap = l->sutunKap ? l->sutunKap * 2 : 1024;
+        l->sutun = realloc(l->sutun, l->sutunKap * sizeof(int));
+    }
+    l->bas[l->adet] = l->sutunAdet;
+    l->etiket[l->adet] = etiket;
+    memcpy(l->sutun + l->sutunAdet, sutunlar, k * sizeof(int));
+    l->sutunAdet += k;
+    l->adet++;
+    l->bas[l->adet] = l->sutunAdet;
+}
+
+/* Satirlari (karistir ise rastgele sirada) DLX'e ekler. satirEtiketi[dlx satiri]
+ * = cagiranin etiketi; dizi cagirana aittir ve free ile birakilir. */
+int *listeyiYukle(SatirListesi *l, Dlx *x, int karistir)
+{
+    int *sira = malloc((l->adet + 1) * sizeof(int));
+    int *etiket = malloc((l->adet + 1) * sizeof(int));
+    for (int i = 0; i < l->adet; i++)
+        sira[i] = i;
+    if (karistir)
+        for (int i = l->adet - 1; i > 0; i--)
+        {
+            int j = rand() % (i + 1), t = sira[i];
+            sira[i] = sira[j];
+            sira[j] = t;
+        }
+    for (int i = 0; i < l->adet; i++)
+    {
+        int s = sira[i];
+        int no = dlxSatirEkle(x, l->sutun + l->bas[s], l->bas[s + 1] - l->bas[s]);
+        etiket[no] = l->etiket[s];
+    }
+    free(sira);
+    return etiket;
+}
+
+void listeSerbest(SatirListesi *l)
+{
+    free(l->sutun);
+    free(l->bas);
+    free(l->etiket);
+    memset(l, 0, sizeof *l);
+}
+
 /* ---------- Komutlar ---------- */
 
 void kullanimYaz()
