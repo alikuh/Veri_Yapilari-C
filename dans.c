@@ -901,6 +901,180 @@ void parcalariYaz()
     }
 }
 
+/* ---------- Pentomino tahtalari ----------
+ * Sutunlar: 12 parca (her biri tam bir kez) + 60 bos hucre (her biri tam bir kez).
+ * Matris satiri: "parca p, yon y, sol ust kosesi (r0,c0)" -> 1 parca + 5 hucre sutunu.
+ * 6x10 tahtada 2056 satir, 72 sutun cikar. */
+
+typedef struct
+{
+    const char *ad;
+    int R, C;
+    int delikli; /* 8x8: ortadaki 2x2 bos */
+} Tahta;
+
+const Tahta TAHTALAR[] = {
+    {"6x10", 6, 10, 0}, {"5x12", 5, 12, 0}, {"4x15", 4, 15, 0}, {"3x20", 3, 20, 0}, {"8x8", 8, 8, 1}};
+#define TAHTA_SAYISI 5
+#define TAHTA_EN 20
+
+int tahtaDeligi(const Tahta *t, int r, int c)
+{
+    return t->delikli && (r == 3 || r == 4) && (c == 3 || c == 4);
+}
+
+const Tahta *tahtaBul(const char *ad)
+{
+    for (int i = 0; i < TAHTA_SAYISI; i++)
+        if (strcmp(TAHTALAR[i].ad, ad) == 0)
+            return &TAHTALAR[i];
+    return NULL;
+}
+
+/* Etiket: parca, yon ve kose tek tamsayida */
+#define ETIKET(p, y, r, c) ((((p) * 8 + (y)) * TAHTA_EN + (r)) * TAHTA_EN + (c))
+#define ETIKET_PARCA(e) ((e) / (8 * TAHTA_EN * TAHTA_EN))
+#define ETIKET_YON(e) ((e) / (TAHTA_EN * TAHTA_EN) % 8)
+#define ETIKET_R(e) ((e) / TAHTA_EN % TAHTA_EN)
+#define ETIKET_C(e) ((e) % TAHTA_EN)
+
+typedef struct
+{
+    const Tahta *t;
+    int hucreNo[TAHTA_EN][TAHTA_EN]; /* bos hucrenin sutun sirasi, delikte -1 */
+    int *etiket;
+    int izgara[TAHTA_EN][TAHTA_EN];  /* anlik yerlesim: parca ya da -1 */
+    int harfli[TAHTA_EN][TAHTA_EN];  /* parcanin harfi bu hucreye yazilir */
+    int ilk[TAHTA_EN][TAHTA_EN], ilkHarfli[TAHTA_EN][TAHTA_EN];
+    int dogru;                       /* her cozum tahtayi tam kapliyor mu */
+} Pento;
+
+/* Secilen ilk k satiri izgaraya dok */
+void pentoIzgaraKur(Pento *pt, Dlx *x, int k)
+{
+    const Tahta *t = pt->t;
+    for (int r = 0; r < t->R; r++)
+        for (int c = 0; c < t->C; c++)
+            pt->izgara[r][c] = -1, pt->harfli[r][c] = 0;
+    for (int i = 0; i < k; i++)
+    {
+        int e = pt->etiket[dlxSecilenSatir(x, i)];
+        int p = ETIKET_PARCA(e), r0 = ETIKET_R(e), c0 = ETIKET_C(e);
+        const Yon *y = &yonler[p][ETIKET_YON(e)];
+        for (int j = 0; j < 5; j++)
+        {
+            int r = r0 + y->h[j].r, c = c0 + y->h[j].c;
+            if (pt->izgara[r][c] != -1)
+                pt->dogru = 0; /* ust uste binme: olmamali */
+            pt->izgara[r][c] = p;
+        }
+        pt->harfli[r0 + y->h[0].r][c0 + y->h[0].c] = 1;
+    }
+}
+
+void pentoBulundu(Dlx *x, int k, void *v)
+{
+    Pento *pt = v;
+    pentoIzgaraKur(pt, x, k);
+    int kullanildi = 0;
+    for (int r = 0; r < pt->t->R; r++)
+        for (int c = 0; c < pt->t->C; c++)
+        {
+            int p = pt->izgara[r][c];
+            if ((p < 0) != tahtaDeligi(pt->t, r, c))
+                pt->dogru = 0;
+            if (p >= 0)
+                kullanildi |= 1 << p;
+        }
+    if (k != 12 || kullanildi != 0xFFF)
+        pt->dogru = 0;
+    if (x->cozumSayisi == 1)
+    {
+        memcpy(pt->ilk, pt->izgara, sizeof pt->ilk);
+        memcpy(pt->ilkHarfli, pt->harfli, sizeof pt->ilkHarfli);
+    }
+}
+
+void pentoKur(Pento *pt, Dlx *x, const Tahta *t, int karistir)
+{
+    SatirListesi l = {0};
+    memset(pt, 0, sizeof *pt);
+    pt->t = t;
+    pt->dogru = 1;
+    int bos = 0;
+    for (int r = 0; r < t->R; r++)
+        for (int c = 0; c < t->C; c++)
+            pt->hucreNo[r][c] = tahtaDeligi(t, r, c) ? -1 : bos++;
+    dlxOlustur(x, 12 + bos, 0);
+    for (int p = 0; p < 12; p++)
+        for (int yi = 0; yi < yonSayisi[p]; yi++)
+        {
+            const Yon *y = &yonler[p][yi];
+            for (int r0 = 0; r0 + y->yukseklik <= t->R; r0++)
+                for (int c0 = 0; c0 + y->genislik <= t->C; c0++)
+                {
+                    int s[6] = {p}, sigar = 1;
+                    for (int j = 0; j < 5 && sigar; j++)
+                    {
+                        int h = pt->hucreNo[r0 + y->h[j].r][c0 + y->h[j].c];
+                        sigar = h >= 0;
+                        s[j + 1] = 12 + h;
+                    }
+                    if (sigar)
+                        listeEkle(&l, s, 6, ETIKET(p, yi, r0, c0));
+                }
+        }
+    pt->etiket = listeyiYukle(&l, x, karistir);
+    listeSerbest(&l);
+    x->bulundu = pentoBulundu;
+    x->veri = pt;
+}
+
+/* Her hucre iki karakter: kareye yakin gorunur. Harf parcanin ilk hucresinde. */
+void pentoYaz(const Tahta *t, int izgara[TAHTA_EN][TAHTA_EN], int harfli[TAHTA_EN][TAHTA_EN])
+{
+    for (int r = 0; r < t->R; r++)
+    {
+        printf("   ");
+        for (int c = 0; c < t->C; c++)
+        {
+            int p = izgara[r][c];
+            if (tahtaDeligi(t, r, c))
+                printf("\x1b[48;5;236m  \x1b[0m");
+            else if (p < 0)
+                printf("\x1b[38;5;240m· \x1b[0m");
+            else
+                printf("\x1b[48;5;%dm\x1b[38;5;%dm%c \x1b[0m", PARCALAR[p].arka, PARCALAR[p].yazi,
+                       harfli[r][c] ? PARCALAR[p].harf : ' ');
+        }
+        printf("\n");
+    }
+}
+
+void pentominoKomutu(const Tahta *t, int karistir)
+{
+    Pento pt;
+    Dlx x;
+    if (karistir)
+        srand((unsigned)time(NULL));
+    double t0 = simdiMs();
+    pentoKur(&pt, &x, t, karistir);
+    dlxCoz(&x, 1);
+    double sure = simdiMs() - t0;
+    printf("\n\x1b[1mPentomino %s\x1b[0m – 12 parça, %d kare%s\n\n", t->ad, x.birincil - 12,
+           t->delikli ? " (ortadaki 2x2 boş)" : "");
+    if (x.cozumSayisi)
+        pentoYaz(t, pt.ilk, pt.ilkHarfli);
+    else
+        printf("   Çözüm bulunamadı.\n");
+    printf("\n   Arama düğümü      : %s\n", binlik(x.ziyaret));
+    printf("   Bağ güncellemesi  : %s\n", binlik(x.guncelleme));
+    printf("   Süre              : %.2f ms\n", sure);
+    printf("   Matris            : %d satır × %d sütun\n", x.satirSayisi, x.birincil);
+    free(pt.etiket);
+    dlxSerbest(&x);
+}
+
 /* ---------- Komutlar ---------- */
 
 void kullanimYaz()
@@ -918,8 +1092,29 @@ int main(int argc, char **argv)
 {
     terminalHazirla();
     yonleriHazirla();
-    if (argc >= 3 && strcmp(argv[1], "pentomino") == 0 && strcmp(argv[2], "parcalar") == 0)
-        parcalariYaz();
+    if (argc >= 2 && strcmp(argv[1], "pentomino") == 0)
+    {
+        const Tahta *t = &TAHTALAR[0];
+        int karistir = 0, parcalar = 0;
+        for (int i = 2; i < argc; i++)
+        {
+            if (tahtaBul(argv[i]))
+                t = tahtaBul(argv[i]);
+            else if (strcmp(argv[i], "karistir") == 0)
+                karistir = 1;
+            else if (strcmp(argv[i], "parcalar") == 0)
+                parcalar = 1;
+            else
+            {
+                printf("Bilinmeyen seçenek: %s (tahtalar: 6x10 5x12 4x15 3x20 8x8)\n", argv[i]);
+                return 1;
+            }
+        }
+        if (parcalar)
+            parcalariYaz();
+        else
+            pentominoKomutu(t, karistir);
+    }
     else if (argc >= 2 && strcmp(argv[1], "vezir") == 0)
         vezirKomutu(argc >= 3 ? atoi(argv[2]) : 8);
     else if (argc >= 3 && strcmp(argv[1], "sudoku") == 0 && strcmp(argv[2], "uret") == 0)
