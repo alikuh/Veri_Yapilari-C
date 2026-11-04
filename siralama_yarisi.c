@@ -616,6 +616,151 @@ void panelleriCiz(Panel *paneller, int sutun, int genislik)
     }
 }
 
+/* ---------- Yaris ---------- */
+
+/* Paneli k olay ilerletir; son olayin konumlari vurgulanir */
+void panelIlerlet(Panel *p, long k)
+{
+    long son = p->konum + k;
+    if (son > p->kayit.olaySayisi)
+        son = p->kayit.olaySayisi;
+    for (; p->konum < son; p->konum++)
+    {
+        Olay *o = &p->kayit.olaylar[p->konum];
+        olaylariUygula(p->a, o, 1);
+        if (o->tur == OLAY_KARSILASTIR)
+            p->karsilastirma++;
+        else
+            p->yazma += o->tur == OLAY_DEGISTIR ? 2 : 1;
+        p->vurguI = o->i;
+        p->vurguJ = o->tur == OLAY_YAZ ? -1 : o->j;
+        p->vurguTur = o->tur;
+    }
+}
+
+/* Bitis sirasi = toplam olay sayisi sirasi: her karede herkes ayni sayida
+   olay ilerledigi icin az olayli olan once biter */
+void bitisSiralariniHesapla(Panel *paneller, int *sira)
+{
+    for (int k = 0; k < ALGORITMA_SAYISI; k++)
+    {
+        sira[k] = 1;
+        for (int d = 0; d < ALGORITMA_SAYISI; d++)
+            if (paneller[d].kayit.olaySayisi < paneller[k].kayit.olaySayisi ||
+                (paneller[d].kayit.olaySayisi == paneller[k].kayit.olaySayisi && d < k))
+                sira[k]++;
+    }
+}
+
+void ozetYaz(Panel *paneller, const int *sira)
+{
+    printf("\n  \x1b[1;97mSıra  Algoritma     Karmaşıklık   Karşılaştırma     Yazma    Toplam iş\x1b[0m\n");
+    for (int r = 1; r <= ALGORITMA_SAYISI; r++)
+    {
+        for (int k = 0; k < ALGORITMA_SAYISI; k++)
+        {
+            if (sira[k] != r)
+                continue;
+            Siralayici *s = &paneller[k].kayit;
+            printf("  %3d.  ", r);
+            hizaliYaz(algoritmalar[k].ad, 14);
+            hizaliYaz(algoritmalar[k].karmasiklik, 12);
+            printf("%14lld %9lld %12ld\n", s->karsilastirma, s->yazma, s->olaySayisi);
+        }
+    }
+}
+
+void yaris(Desen desen, int istenenN)
+{
+    int genislik, yukseklik;
+    terminalBoyutu(&genislik, &yukseklik);
+
+    /* Panel izgarasi: genis ekranda 4, dar ekranda 2 sutun */
+    int sutun = genislik >= 4 * 30 ? 4 : 2;
+    int satirSayisi = (ALGORITMA_SAYISI + sutun - 1) / sutun;
+    int panelGen = (genislik - 2) / sutun - 2;
+    int n = istenenN > 0 ? istenenN : panelGen;
+    if (n > panelGen)
+        n = panelGen;
+    if (n < 8)
+        n = 8;
+    if (panelGen < 17)
+        panelGen = 17;
+    panelYuk = (yukseklik - 4) / satirSayisi - 3;
+    if (panelYuk < 4)
+        panelYuk = 4;
+    if (panelYuk > 16)
+        panelYuk = 16;
+
+    int *veri = malloc(n * sizeof(int));
+    veriUret(desen, n, veri);
+    enKucukDeger = enBuyukDeger = veri[0];
+    for (int i = 1; i < n; i++)
+    {
+        if (veri[i] < enKucukDeger)
+            enKucukDeger = veri[i];
+        if (veri[i] > enBuyukDeger)
+            enBuyukDeger = veri[i];
+    }
+
+    /* 1. Herkes kendi kopyasini siralar, her islemini kaydeder */
+    Panel paneller[ALGORITMA_SAYISI];
+    long enCokOlay = 1;
+    for (int k = 0; k < ALGORITMA_SAYISI; k++)
+    {
+        memset(&paneller[k], 0, sizeof(Panel));
+        siralayiciBaslat(&paneller[k].kayit, veri, n, 1);
+        algoritmalar[k].sirala(&paneller[k].kayit);
+        paneller[k].a = malloc(n * sizeof(int));
+        memcpy(paneller[k].a, veri, n * sizeof(int));
+        paneller[k].vurguI = paneller[k].vurguJ = -1;
+        if (paneller[k].kayit.olaySayisi > enCokOlay)
+            enCokOlay = paneller[k].kayit.olaySayisi;
+    }
+    int sira[ALGORITMA_SAYISI];
+    bitisSiralariniHesapla(paneller, sira);
+
+    /* 2. Gunlukler ayni hizda oynatilir: en uzunu ~12 saniyede biter */
+    long adim = enCokOlay / 700 + 1;
+    if (animasyon)
+        printf("\x1b[2J\x1b[?25l");
+    for (long olay = 0; animasyon; olay += adim)
+    {
+        int devam = 0;
+        for (int k = 0; k < ALGORITMA_SAYISI; k++)
+        {
+            panelIlerlet(&paneller[k], adim);
+            if (paneller[k].konum >= paneller[k].kayit.olaySayisi)
+            {
+                paneller[k].bitisSirasi = sira[k];
+                paneller[k].vurguI = paneller[k].vurguJ = -1;
+            }
+            else
+            {
+                devam = 1;
+            }
+        }
+        printf("\x1b[H\x1b[1;97mSıralama Yarışı\x1b[0m  \x1b[2m%d sayı, %s, %ld işlem\x1b[0m\n\n", n, desenAdi[desen], olay + adim);
+        panelleriCiz(paneller, sutun, panelGen);
+        fflush(stdout);
+        if (!devam)
+            break;
+        bekle(16);
+    }
+    if (animasyon)
+        printf("\x1b[?25h");
+    else
+        printf("Sıralama Yarışı: %d sayı, %s\n", n, desenAdi[desen]);
+
+    ozetYaz(paneller, sira);
+    for (int k = 0; k < ALGORITMA_SAYISI; k++)
+    {
+        free(paneller[k].a);
+        siralayiciBitir(&paneller[k].kayit);
+    }
+    free(veri);
+}
+
 /* ---------- Test ---------- */
 
 int tamsayiKarsilastir(const void *x, const void *y)
@@ -682,25 +827,8 @@ int main(int argc, char *argv[])
         sonuc = testKomutu();
     else
     {
-        /* Simdilik: baslangic durumunu ciz */
-        int n = 24, veri[24];
         srand((unsigned)time(NULL));
-        veriUret(DESEN_RASTGELE, n, veri);
-        Panel paneller[ALGORITMA_SAYISI];
-        panelYuk = 8;
-        enKucukDeger = 1;
-        enBuyukDeger = n;
-        for (int k = 0; k < ALGORITMA_SAYISI; k++)
-        {
-            memset(&paneller[k], 0, sizeof(Panel));
-            siralayiciBaslat(&paneller[k].kayit, veri, n, 1);
-            paneller[k].a = veri;
-            paneller[k].vurguI = paneller[k].vurguJ = -1;
-        }
-        printf("\x1b[1;97mSıralama Yarışı\x1b[0m\n\n");
-        panelleriCiz(paneller, 4, 26);
-        for (int k = 0; k < ALGORITMA_SAYISI; k++)
-            siralayiciBitir(&paneller[k].kayit);
+        yaris(DESEN_RASTGELE, 0);
     }
     fflush(stdout);
     return sonuc;
