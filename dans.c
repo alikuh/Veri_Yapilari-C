@@ -503,6 +503,198 @@ void vezirKomutu(int n)
     dlxSerbest(&x);
 }
 
+/* ---------- Sudoku ----------
+ * 324 birincil sutun, dort kisit ailesi:
+ *   hucre (r,c) dolu        : r*9+c
+ *   satir r'de rakam d var  : 81  + r*9+d
+ *   kolon c'de rakam d var  : 162 + c*9+d
+ *   kutu b'de rakam d var   : 243 + b*9+d
+ * Matris satiri "(r,c)'ye d yaz" bu dort sutunu orter. Ipucu olan hucre
+ * icin sadece o rakamin satiri eklenir; gerisini arama halleder. */
+
+/* Dunyanin en zor sudokusu olarak bilinen bulmaca (Arto Inkala, 2012) */
+const char *INKALA = "8..........36......7..9.2...5...7.......457.....1...3...1....68..85...1..9....4..";
+
+typedef struct
+{
+    int *etiket;
+    int ilk[81];
+} SudokuVeri;
+
+/* 81 hucre okur: rakam, '.' ya da '0'; bosluk, '|', '-', '+' yok sayilir */
+int sudokuOku(const char *s, int g[81])
+{
+    int n = 0;
+    for (; *s; s++)
+    {
+        if (*s >= '1' && *s <= '9')
+        {
+            if (n == 81)
+                return 0;
+            g[n++] = *s - '0';
+        }
+        else if (*s == '.' || *s == '0')
+        {
+            if (n == 81)
+                return 0;
+            g[n++] = 0;
+        }
+        else if (!strchr(" |-+\r\n\t", *s))
+            return 0;
+    }
+    return n == 81;
+}
+
+void sudokuBulundu(Dlx *x, int k, void *v)
+{
+    SudokuVeri *sv = v;
+    if (x->cozumSayisi != 1)
+        return;
+    for (int i = 0; i < k; i++)
+    {
+        int e = sv->etiket[dlxSecilenSatir(x, i)];
+        sv->ilk[e / 9] = e % 9 + 1;
+    }
+}
+
+int *sudokuKur(Dlx *x, const int g[81], int karistir)
+{
+    SatirListesi l = {0};
+    dlxOlustur(x, 324, 0);
+    for (int h = 0; h < 81; h++)
+    {
+        int r = h / 9, c = h % 9, b = (r / 3) * 3 + c / 3;
+        for (int d = 0; d < 9; d++)
+        {
+            if (g[h] && g[h] != d + 1)
+                continue;
+            int s[4] = {h, 81 + r * 9 + d, 162 + c * 9 + d, 243 + b * 9 + d};
+            listeEkle(&l, s, 4, h * 9 + d);
+        }
+    }
+    int *etiket = listeyiYukle(&l, x, karistir);
+    listeSerbest(&l);
+    return etiket;
+}
+
+/* Cozum sayisini (sinir'e kadar) dondurur, ilk cozumu cozum'e yazar */
+long long sudokuCoz(const int g[81], int cozum[81], long long sinir, int karistir, Dlx *istatistik)
+{
+    Dlx x;
+    SudokuVeri sv;
+    memset(&sv, 0, sizeof sv);
+    sv.etiket = sudokuKur(&x, g, karistir);
+    x.bulundu = sudokuBulundu;
+    x.veri = &sv;
+    long long say = dlxCoz(&x, sinir);
+    if (cozum)
+        memcpy(cozum, sv.ilk, sizeof sv.ilk);
+    free(sv.etiket);
+    if (istatistik)
+        *istatistik = x;
+    else
+        dlxSerbest(&x);
+    return say;
+}
+
+/* Tam dolu ve kurallara uygun mu, ipuclarini koruyor mu */
+int sudokuGecerliMi(const int bulmaca[81], const int c[81])
+{
+    for (int i = 0; i < 81; i++)
+        if (c[i] < 1 || c[i] > 9 || (bulmaca && bulmaca[i] && bulmaca[i] != c[i]))
+            return 0;
+    for (int a = 0; a < 9; a++)
+    {
+        int satir = 0, kolon = 0, kutu = 0;
+        for (int b = 0; b < 9; b++)
+        {
+            satir |= 1 << c[a * 9 + b];
+            kolon |= 1 << c[b * 9 + a];
+            kutu |= 1 << c[((a / 3) * 3 + b / 3) * 9 + (a % 3) * 3 + b % 3];
+        }
+        if (satir != 0x3FE || kolon != 0x3FE || kutu != 0x3FE)
+            return 0;
+    }
+    return 1;
+}
+
+int ipucuSayisi(const int g[81])
+{
+    int n = 0;
+    for (int i = 0; i < 81; i++)
+        n += g[i] != 0;
+    return n;
+}
+
+/* Bir izgara satiri: ipucu kalin beyaz, bulunan rakam turkuaz, bos nokta */
+void sudokuSatiri(const int bulmaca[81], const int g[81], int r)
+{
+    printf("│");
+    for (int c = 0; c < 9; c++)
+    {
+        int h = r * 9 + c;
+        if (g[h] == 0)
+            printf(" \x1b[38;5;240m·\x1b[0m");
+        else if (bulmaca[h])
+            printf(" \x1b[1;97m%d\x1b[0m", g[h]);
+        else
+            printf(" \x1b[38;5;45m%d\x1b[0m", g[h]);
+        if (c % 3 == 2)
+            printf(" │");
+    }
+}
+
+/* Bulmaca ve cozum yan yana (cozum NULL ise sadece bulmaca) */
+void sudokuYaz(const int bulmaca[81], const int cozum[81])
+{
+    const char *ust = "┌───────┬───────┬───────┐", *orta = "├───────┼───────┼───────┤",
+               *alt = "└───────┴───────┴───────┘";
+    printf("   %-25s   %s\n", "Bulmaca", cozum ? "Çözüm" : "");
+    printf("   %s%s%s\n", ust, cozum ? "   " : "", cozum ? ust : "");
+    for (int r = 0; r < 9; r++)
+    {
+        if (r && r % 3 == 0)
+            printf("   %s%s%s\n", orta, cozum ? "   " : "", cozum ? orta : "");
+        printf("   ");
+        sudokuSatiri(bulmaca, bulmaca, r);
+        if (cozum)
+        {
+            printf("   ");
+            sudokuSatiri(bulmaca, cozum, r);
+        }
+        printf("\n");
+    }
+    printf("   %s%s%s\n", alt, cozum ? "   " : "", cozum ? alt : "");
+}
+
+void sudokuKomutu(const char *metin)
+{
+    int g[81], cozum[81];
+    if (!sudokuOku(metin, g))
+    {
+        printf("Sudoku 81 hücre olmalı (rakam, boş için . ya da 0).\n");
+        return;
+    }
+    Dlx x;
+    double t0 = simdiMs();
+    long long say = sudokuCoz(g, cozum, 2, 0, &x);
+    double sure = simdiMs() - t0;
+    printf("\n\x1b[1mSudoku\x1b[0m – %d ipucu%s\n\n", ipucuSayisi(g),
+           metin == INKALA ? " (Arto Inkala'nın \"dünyanın en zor sudokusu\")" : "");
+    sudokuYaz(g, say ? cozum : NULL);
+    printf("\n");
+    if (say == 0)
+        printf("   \x1b[31mÇözümü yok\x1b[0m – ipuçları birbiriyle çelişiyor.\n");
+    else
+        printf("   %s   kurallar: %s\n",
+               say == 1 ? "\x1b[32mTek çözüm\x1b[0m" : "\x1b[33mBirden fazla çözüm var\x1b[0m (yukarıdaki biri)",
+               sudokuGecerliMi(g, cozum) ? "\x1b[32m✓\x1b[0m" : "\x1b[31m✗\x1b[0m");
+    printf("   Arama düğümü      : %s\n", binlik(x.ziyaret));
+    printf("   Bağ güncellemesi  : %s\n", binlik(x.guncelleme));
+    printf("   Süre              : %.2f ms (tekillik kontrolü dahil)\n\n", sure);
+    dlxSerbest(&x);
+}
+
 /* ---------- Komutlar ---------- */
 
 void kullanimYaz()
@@ -521,6 +713,8 @@ int main(int argc, char **argv)
     terminalHazirla();
     if (argc >= 2 && strcmp(argv[1], "vezir") == 0)
         vezirKomutu(argc >= 3 ? atoi(argv[2]) : 8);
+    else if (argc >= 2 && strcmp(argv[1], "sudoku") == 0)
+        sudokuKomutu(argc >= 3 ? argv[2] : INKALA);
     else
         kullanimYaz();
     return 0;
