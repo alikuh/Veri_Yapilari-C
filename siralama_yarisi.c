@@ -229,10 +229,149 @@ Algoritma algoritmalar[] = {
 };
 #define ALGORITMA_SAYISI (int)(sizeof(algoritmalar) / sizeof(algoritmalar[0]))
 
-int main()
+/* ---------- Veri desenleri ---------- */
+
+typedef enum
+{
+    DESEN_RASTGELE,
+    DESEN_SIRALI,
+    DESEN_TERS,
+    DESEN_NEREDEYSE, /* sirali, sadece %5'i yer degistirmis */
+    DESEN_AZ_FARKLI, /* sadece 5 farkli deger: cok tekrar */
+    DESEN_EKSILI,    /* eksi ve arti karisik genis aralik */
+    DESEN_SAYISI
+} Desen;
+
+const char *desenAdi[] = {"rastgele", "sirali", "ters", "neredeyse", "azfarkli", "eksili"};
+
+/* rand() bazi derleyicilerde sadece 15 bit: iki cagriyi birlestir */
+int rastgeleSayi(int ust)
+{
+    return (int)((((long long)rand() << 15) ^ rand()) % ust);
+}
+
+void veriUret(Desen desen, int n, int *a)
+{
+    for (int i = 0; i < n; i++)
+        a[i] = i + 1;
+    switch (desen)
+    {
+    case DESEN_RASTGELE:
+        for (int i = n - 1; i > 0; i--) /* Fisher-Yates karistirma */
+        {
+            int j = rastgeleSayi(i + 1), t = a[i];
+            a[i] = a[j];
+            a[j] = t;
+        }
+        break;
+    case DESEN_TERS:
+        for (int i = 0; i < n; i++)
+            a[i] = n - i;
+        break;
+    case DESEN_NEREDEYSE:
+        for (int k = 0; k < n / 20 + 1 && n > 1; k++)
+        {
+            int i = rastgeleSayi(n), j = rastgeleSayi(n), t = a[i];
+            a[i] = a[j];
+            a[j] = t;
+        }
+        break;
+    case DESEN_AZ_FARKLI:
+        for (int i = 0; i < n; i++)
+            a[i] = 1 + rastgeleSayi(5);
+        break;
+    case DESEN_EKSILI:
+        for (int i = 0; i < n; i++)
+            a[i] = rastgeleSayi(2000001) - 1000000;
+        break;
+    default:
+        break;
+    }
+}
+
+/* Gunlugu baslangic dizisine uygula: oynatma da tam olarak bunu yapar */
+void olaylariUygula(int *a, const Olay *olaylar, long adet)
+{
+    for (long k = 0; k < adet; k++)
+    {
+        const Olay *o = &olaylar[k];
+        if (o->tur == OLAY_DEGISTIR)
+        {
+            int t = a[o->i];
+            a[o->i] = a[o->j];
+            a[o->j] = t;
+        }
+        else if (o->tur == OLAY_YAZ)
+        {
+            a[o->i] = o->j;
+        }
+    }
+}
+
+/* ---------- Test ---------- */
+
+int tamsayiKarsilastir(const void *x, const void *y)
+{
+    int a = *(const int *)x, b = *(const int *)y;
+    return (a > b) - (a < b);
+}
+
+/* Her algoritma, her desen ve boyutta qsort ile ayni sonucu vermeli; kaydedilen
+   gunluk de bastan oynatilinca ayni sirali diziye ulasmali. Hata yoksa 0. */
+int testKomutu()
+{
+    int boyutlar[] = {0, 1, 2, 3, 7, 64, 1000};
+    int enBuyuk = 1000, hata = 0, deneme = 0;
+    int *veri = malloc(enBuyuk * sizeof(int));
+    int *beklenen = malloc(enBuyuk * sizeof(int));
+    int *oynatilan = malloc(enBuyuk * sizeof(int));
+    srand(7);
+
+    for (int al = 0; al < ALGORITMA_SAYISI; al++)
+    {
+        int alHata = 0;
+        for (int d = 0; d < DESEN_SAYISI; d++)
+        {
+            for (int b = 0; b < (int)(sizeof(boyutlar) / sizeof(boyutlar[0])); b++)
+            {
+                int n = boyutlar[b];
+                veriUret((Desen)d, n, veri);
+                memcpy(beklenen, veri, n * sizeof(int));
+                qsort(beklenen, n, sizeof(int), tamsayiKarsilastir);
+
+                Siralayici s;
+                siralayiciBaslat(&s, veri, n, 1);
+                algoritmalar[al].sirala(&s);
+                memcpy(oynatilan, veri, n * sizeof(int));
+                olaylariUygula(oynatilan, s.olaylar, s.olaySayisi);
+                deneme++;
+
+                if (memcmp(s.a, beklenen, n * sizeof(int)) != 0 || memcmp(oynatilan, beklenen, n * sizeof(int)) != 0)
+                {
+                    if (alHata++ == 0)
+                        printf("  \x1b[1;91mHATA\x1b[0m %s: desen %s, n=%d\n", algoritmalar[al].ad, desenAdi[d], n);
+                }
+                siralayiciBitir(&s);
+            }
+        }
+        printf("  %-12s %s\n", algoritmalar[al].ad, alHata ? "\x1b[1;91mhatalı\x1b[0m" : "\x1b[92mdoğru\x1b[0m");
+        hata += alHata;
+    }
+    printf("\n%d deneme, %d hata.\n", deneme, hata);
+    free(veri);
+    free(beklenen);
+    free(oynatilan);
+    return hata ? 1 : 0;
+}
+
+int main(int argc, char *argv[])
 {
     terminalHazirla();
-    printf("\x1b[1;97mSıralama Yarışı\x1b[0m\n");
+    int sonuc = 0;
+    if (argc > 1 && strcmp(argv[1], "test") == 0)
+        sonuc = testKomutu();
+    else
+        printf("\x1b[1;97mSıralama Yarışı\x1b[0m\n");
     fflush(stdout);
-    return 0;
+    return sonuc;
 }
