@@ -746,6 +746,161 @@ void sudokuUretKomutu(unsigned tohum)
     dlxSerbest(&ink);
 }
 
+/* ---------- Pentomino parcalari ----------
+ * Bes kareden olusan 12 parca. Her biri 4 donme x 2 yansima = 8 donusume
+ * sokulur, normallestirilir (sol ust kose 0,0 ve hucreler sirali), ayni
+ * cikanlar atilir: F,L,N,P,Y 8; T,U,V,W,Z 4; I 2; X 1 yon -> toplam 63. */
+
+typedef struct
+{
+    int r, c;
+} Hucre;
+
+typedef struct
+{
+    char harf;
+    Hucre h[5];
+    int arka, yazi; /* 256 renk: zemin ve harf */
+} ParcaTanim;
+
+const ParcaTanim PARCALAR[12] = {
+    {'F', {{0, 1}, {0, 2}, {1, 0}, {1, 1}, {2, 1}}, 196, 231},
+    {'I', {{0, 0}, {1, 0}, {2, 0}, {3, 0}, {4, 0}}, 33, 231},
+    {'L', {{0, 0}, {1, 0}, {2, 0}, {3, 0}, {3, 1}}, 214, 16},
+    {'N', {{0, 1}, {1, 1}, {2, 0}, {2, 1}, {3, 0}}, 129, 231},
+    {'P', {{0, 0}, {0, 1}, {1, 0}, {1, 1}, {2, 0}}, 46, 16},
+    {'T', {{0, 0}, {0, 1}, {0, 2}, {1, 1}, {2, 1}}, 226, 16},
+    {'U', {{0, 0}, {0, 2}, {1, 0}, {1, 1}, {1, 2}}, 51, 16},
+    {'V', {{0, 0}, {1, 0}, {2, 0}, {2, 1}, {2, 2}}, 201, 16},
+    {'W', {{0, 0}, {1, 0}, {1, 1}, {2, 1}, {2, 2}}, 130, 231},
+    {'X', {{0, 1}, {1, 0}, {1, 1}, {1, 2}, {2, 1}}, 252, 16},
+    {'Y', {{0, 1}, {1, 0}, {1, 1}, {2, 1}, {3, 1}}, 105, 231},
+    {'Z', {{0, 0}, {0, 1}, {1, 1}, {2, 1}, {2, 2}}, 30, 231},
+};
+#define X_PARCASI 9
+
+typedef struct
+{
+    Hucre h[5];
+    int yukseklik, genislik;
+} Yon;
+
+Yon yonler[12][8];
+int yonSayisi[12];
+
+int hucreKarsilastir(const void *a, const void *b)
+{
+    const Hucre *x = a, *y = b;
+    return x->r != y->r ? x->r - y->r : x->c - y->c;
+}
+
+void normallestir(Yon *y)
+{
+    int enR = 99, enC = 99, buyukR = 0, buyukC = 0;
+    for (int i = 0; i < 5; i++)
+    {
+        if (y->h[i].r < enR)
+            enR = y->h[i].r;
+        if (y->h[i].c < enC)
+            enC = y->h[i].c;
+    }
+    for (int i = 0; i < 5; i++)
+    {
+        y->h[i].r -= enR;
+        y->h[i].c -= enC;
+        if (y->h[i].r > buyukR)
+            buyukR = y->h[i].r;
+        if (y->h[i].c > buyukC)
+            buyukC = y->h[i].c;
+    }
+    qsort(y->h, 5, sizeof(Hucre), hucreKarsilastir);
+    y->yukseklik = buyukR + 1;
+    y->genislik = buyukC + 1;
+}
+
+void yonleriHazirla()
+{
+    for (int p = 0; p < 12; p++)
+    {
+        yonSayisi[p] = 0;
+        for (int t = 0; t < 8; t++)
+        {
+            Yon y;
+            for (int i = 0; i < 5; i++)
+            {
+                int r = PARCALAR[p].h[i].r, c = PARCALAR[p].h[i].c;
+                if (t & 4) /* ayna */
+                    c = -c;
+                for (int d = 0; d < (t & 3); d++) /* 90 derece donme */
+                {
+                    int e = r;
+                    r = c;
+                    c = -e;
+                }
+                y.h[i].r = r;
+                y.h[i].c = c;
+            }
+            normallestir(&y);
+            int ayni = 0;
+            for (int k = 0; k < yonSayisi[p] && !ayni; k++)
+                ayni = memcmp(yonler[p][k].h, y.h, sizeof y.h) == 0;
+            if (!ayni)
+                yonler[p][yonSayisi[p]++] = y;
+        }
+    }
+}
+
+int toplamYon()
+{
+    int t = 0;
+    for (int p = 0; p < 12; p++)
+        t += yonSayisi[p];
+    return t;
+}
+
+/* Parcalari 6'sar yan yana cizer, her biri en yatik yonunde */
+void parcalariYaz()
+{
+    printf("\n\x1b[1m12 pentomino\x1b[0m – her biri 5 kare; dönme ve yansımayla toplam %d yön\n\n", toplamYon());
+    for (int grup = 0; grup < 12; grup += 6)
+    {
+        int secim[6];
+        for (int k = 0; k < 6; k++)
+        {
+            int p = grup + k, en = 0;
+            for (int y = 1; y < yonSayisi[p]; y++)
+                if (yonler[p][y].yukseklik < yonler[p][en].yukseklik)
+                    en = y;
+            secim[k] = en;
+        }
+        for (int satir = 0; satir < 3; satir++)
+        {
+            printf("   ");
+            for (int k = 0; k < 6; k++)
+            {
+                int p = grup + k;
+                const Yon *y = &yonler[p][secim[k]];
+                for (int c = 0; c < 5; c++)
+                {
+                    int dolu = 0;
+                    for (int i = 0; i < 5; i++)
+                        dolu |= y->h[i].r == satir && y->h[i].c == c;
+                    if (dolu)
+                        printf("\x1b[48;5;%dm  \x1b[0m", PARCALAR[p].arka);
+                    else
+                        printf("  ");
+                }
+                printf("  ");
+            }
+            printf("\n");
+        }
+        printf("   ");
+        for (int k = 0; k < 6; k++)
+            printf("%c: %d yön    ", PARCALAR[grup + k].harf, yonSayisi[grup + k]);
+        printf("\n\n");
+    }
+}
+
 /* ---------- Komutlar ---------- */
 
 void kullanimYaz()
@@ -762,7 +917,10 @@ void kullanimYaz()
 int main(int argc, char **argv)
 {
     terminalHazirla();
-    if (argc >= 2 && strcmp(argv[1], "vezir") == 0)
+    yonleriHazirla();
+    if (argc >= 3 && strcmp(argv[1], "pentomino") == 0 && strcmp(argv[2], "parcalar") == 0)
+        parcalariYaz();
+    else if (argc >= 2 && strcmp(argv[1], "vezir") == 0)
         vezirKomutu(argc >= 3 ? atoi(argv[2]) : 8);
     else if (argc >= 3 && strcmp(argv[1], "sudoku") == 0 && strcmp(argv[2], "uret") == 0)
         sudokuUretKomutu(argc >= 4 ? (unsigned)strtoul(argv[3], NULL, 10) : (unsigned)time(NULL));
