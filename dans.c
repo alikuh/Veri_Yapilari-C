@@ -93,6 +93,171 @@ const char *binlik(long long x)
     return s;
 }
 
+/* ---------- Dans eden baglar: veri yapisi ----------
+ *
+ * Tum dugumler tek bir dizide durur, baglar isaretci degil dizi indisidir.
+ *   0           : kok (birincil sutunlarin yatay listesinin basi)
+ *   1..n        : sutun basliklari
+ *   n+1..       : matrisin 1'leri; her biri satirinda yatay, sutununda dikey
+ *                 dairesel listede.
+ * Birincil sutun tam bir kez ortulmeli; ikincil sutun en fazla bir kez
+ * (ikincil basliklar kok listesine hic takilmaz, kendilerini gosterirler).
+ */
+
+typedef struct
+{
+    int sol, sag, yukari, asagi; /* dort bag */
+    int sutun;                   /* ait oldugu sutun basligi */
+    int satir;                   /* ait oldugu satirin numarasi (baslikta -1) */
+} Dugum;
+
+typedef struct Dlx
+{
+    Dugum *d;
+    int dugumSayisi, kapasite;
+    int *boy;       /* sutundaki aktif dugum sayisi */
+    int birincil, ikincil;
+    int satirSayisi;
+    int *cozum;     /* derinlik basina secilen satirin bir dugumu */
+    long long guncelleme;  /* bag guncellemesi (Knuth'un "updates" olcusu) */
+    long long ziyaret;     /* arama agacinda dallanilan dugum */
+    long long cozumSayisi, sinir;
+    int durdur;
+    void (*bulundu)(struct Dlx *, int derinlik, void *veri);
+    void (*adim)(struct Dlx *, int derinlik, void *veri);
+    void *veri;
+} Dlx;
+
+void dlxOlustur(Dlx *x, int birincil, int ikincil)
+{
+    int n = birincil + ikincil;
+    memset(x, 0, sizeof *x);
+    x->birincil = birincil;
+    x->ikincil = ikincil;
+    x->kapasite = n + 1 + 4096;
+    x->d = malloc(x->kapasite * sizeof(Dugum));
+    x->boy = calloc(n + 1, sizeof(int));
+    x->cozum = malloc((birincil + 1) * sizeof(int));
+    for (int i = 0; i <= n; i++)
+    {
+        Dugum *b = &x->d[i];
+        b->yukari = b->asagi = i;
+        b->sol = b->sag = i; /* ikincil basliklar boyle kalir */
+        b->sutun = i;
+        b->satir = -1;
+    }
+    for (int i = 0; i <= birincil; i++) /* kok + birincil basliklar: dairesel */
+    {
+        x->d[i].sag = (i == birincil) ? 0 : i + 1;
+        x->d[i].sol = (i == 0) ? birincil : i - 1;
+    }
+    x->dugumSayisi = n + 1;
+}
+
+void dlxSerbest(Dlx *x)
+{
+    free(x->d);
+    free(x->boy);
+    free(x->cozum);
+    memset(x, 0, sizeof *x);
+}
+
+/* Matrise bir satir ekler; sutunlar 0 tabanli. Satir numarasini dondurur. */
+int dlxSatirEkle(Dlx *x, const int *sutunlar, int k)
+{
+    int satir = x->satirSayisi++, ilk = -1;
+    for (int i = 0; i < k; i++)
+    {
+        if (x->dugumSayisi == x->kapasite)
+        {
+            x->kapasite *= 2;
+            x->d = realloc(x->d, x->kapasite * sizeof(Dugum));
+        }
+        int yeni = x->dugumSayisi++, c = sutunlar[i] + 1;
+        Dugum *n = &x->d[yeni];
+        n->sutun = c;
+        n->satir = satir;
+        n->asagi = c; /* sutunun en altina */
+        n->yukari = x->d[c].yukari;
+        x->d[x->d[c].yukari].asagi = yeni;
+        x->d[c].yukari = yeni;
+        x->boy[c]++;
+        if (ilk < 0)
+        {
+            ilk = yeni;
+            n->sol = n->sag = yeni;
+        }
+        else /* satirin sonuna */
+        {
+            n->sag = ilk;
+            n->sol = x->d[ilk].sol;
+            x->d[x->d[ilk].sol].sag = yeni;
+            x->d[ilk].sol = yeni;
+        }
+    }
+    return satir;
+}
+
+/* c sutununu basliklardan, onu kesen tum satirlari da diger sutunlardan cikar */
+void ort(Dlx *x, int c)
+{
+    Dugum *d = x->d;
+    d[d[c].sag].sol = d[c].sol;
+    d[d[c].sol].sag = d[c].sag;
+    for (int i = d[c].asagi; i != c; i = d[i].asagi)
+        for (int j = d[i].sag; j != i; j = d[j].sag)
+        {
+            d[d[j].asagi].yukari = d[j].yukari;
+            d[d[j].yukari].asagi = d[j].asagi;
+            x->boy[d[j].sutun]--;
+            x->guncelleme++;
+        }
+}
+
+/* ort'un tam tersi, ters sirada: dugumler eski baglarini hatirlar */
+void ac(Dlx *x, int c)
+{
+    Dugum *d = x->d;
+    for (int i = d[c].yukari; i != c; i = d[i].yukari)
+        for (int j = d[i].sol; j != i; j = d[j].sol)
+        {
+            x->boy[d[j].sutun]++;
+            d[d[j].asagi].yukari = j;
+            d[d[j].yukari].asagi = j;
+        }
+    d[d[c].sag].sol = c;
+    d[d[c].sol].sag = c;
+}
+
+/* Yapi saglam mi? Her bag karsiligiyla tutarli, her boy gercek sayiyla esit,
+ * tum birincil sutunlar listede. Arama bittikten sonra hep dogru olmali. */
+int dlxSaglamMi(const Dlx *x)
+{
+    const Dugum *d = x->d;
+    int adet = 0;
+    for (int c = d[0].sag; c != 0; c = d[c].sag)
+    {
+        if (d[d[c].sag].sol != c || ++adet > x->birincil)
+            return 0;
+    }
+    if (adet != x->birincil)
+        return 0;
+    for (int c = 1; c <= x->birincil + x->ikincil; c++)
+    {
+        int say = 0;
+        for (int i = d[c].asagi; i != c; i = d[i].asagi)
+        {
+            if (d[d[i].asagi].yukari != i || d[i].sutun != c || d[d[i].sag].sol != i)
+                return 0;
+            if (++say > x->dugumSayisi)
+                return 0;
+        }
+        if (say != x->boy[c])
+            return 0;
+    }
+    return 1;
+}
+
 /* ---------- Komutlar ---------- */
 
 void kullanimYaz()
