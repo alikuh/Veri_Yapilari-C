@@ -158,6 +158,77 @@ void siralayiciBitir(Siralayici *s)
     s->olaylar = NULL;
 }
 
+/* ---------- O(n^2) algoritmalar ---------- */
+
+/* Kabarcik: komsulari karsilastir, buyugu saga it. Bir turda hic degisim
+   olmazsa dizi siralidir: sirali veride tek turda biter. */
+void kabarcikSirala(Siralayici *s)
+{
+    for (int son = s->n - 1; son > 0; son--)
+    {
+        int degisti = 0;
+        for (int i = 0; i < son; i++)
+        {
+            if (kucukMu(s, i + 1, i))
+            {
+                degistir(s, i, i + 1);
+                degisti = 1;
+            }
+        }
+        if (!degisti)
+            return;
+    }
+}
+
+/* Secmeli: kalan kisimdaki en kucugu bul, basa koy. Veri ne olursa olsun
+   hep n(n-1)/2 karsilastirma yapar, ama en az yazmayi o yapar. */
+void secmeliSirala(Siralayici *s)
+{
+    for (int i = 0; i < s->n - 1; i++)
+    {
+        int enKucuk = i;
+        for (int j = i + 1; j < s->n; j++)
+            if (kucukMu(s, j, enKucuk))
+                enKucuk = j;
+        if (enKucuk != i)
+            degistir(s, i, enKucuk);
+    }
+}
+
+/* Eklemeli: her elemani soldaki sirali kismin dogru yerine kaydirarak yerlestir.
+   Neredeyse sirali veride neredeyse dogrusal. */
+void eklemeliSirala(Siralayici *s)
+{
+    for (int i = 1; i < s->n; i++)
+    {
+        int anahtar = s->a[i], j = i - 1;
+        while (j >= 0 && degerKucukMu(s, anahtar, s->a[j], i, j))
+        {
+            yaz(s, j + 1, s->a[j]);
+            j--;
+        }
+        if (j + 1 != i)
+            yaz(s, j + 1, anahtar);
+    }
+}
+
+/* ---------- Algoritma tablosu ---------- */
+
+typedef struct
+{
+    const char *ad;
+    const char *karmasiklik;
+    void (*sirala)(Siralayici *s);
+    int kareSure; /* O(n^2): cok buyuk dizide atlanir */
+} Algoritma;
+
+Algoritma algoritmalar[] = {
+    {"Kabarcık", "O(n²)", kabarcikSirala, 1},
+    {"Seçmeli", "O(n²)", secmeliSirala, 1},
+    {"Eklemeli", "O(n²)", eklemeliSirala, 1},
+};
+#define ALGORITMA_SAYISI (int)(sizeof(algoritmalar) / sizeof(algoritmalar[0]))
+
 int main()
 {
     terminalHazirla();
