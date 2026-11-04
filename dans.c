@@ -382,6 +382,127 @@ void listeSerbest(SatirListesi *l)
     memset(l, 0, sizeof *l);
 }
 
+/* ---------- N vezir ----------
+ * Sutunlar: n satir + n kolon (birincil: her biri tam bir vezir),
+ *           2n-1 + 2n-1 kosegen (ikincil: en fazla bir vezir).
+ * Matris satiri: "(r, c) karesine vezir koy" -> 4 sutunda 1. */
+
+const long long VEZIR_BILINEN[] = {0, 1, 0, 0, 2, 10, 4, 40, 92, 352, 724, 2680,
+                                   14200, 73712, 365596, 2279184};
+#define VEZIR_EN_BUYUK 15
+
+typedef struct
+{
+    int n;
+    int *etiket;
+    int ilk[VEZIR_EN_BUYUK]; /* ilk cozum: satir -> kolon */
+    int dogru;               /* bulunan her cozum kurallara uyuyor mu */
+} VezirVeri;
+
+void vezirBulundu(Dlx *x, int k, void *v)
+{
+    VezirVeri *vv = v;
+    int kol[VEZIR_EN_BUYUK];
+    for (int i = 0; i < vv->n; i++)
+        kol[i] = -1;
+    if (k != vv->n)
+        vv->dogru = 0;
+    for (int i = 0; i < k; i++)
+    {
+        int e = vv->etiket[dlxSecilenSatir(x, i)];
+        kol[e / vv->n] = e % vv->n;
+    }
+    for (int a = 0; a < vv->n; a++)
+        for (int b = a + 1; b < vv->n; b++)
+            if (kol[a] < 0 || kol[a] == kol[b] || abs(kol[a] - kol[b]) == b - a)
+                vv->dogru = 0;
+    if (x->cozumSayisi == 1)
+        memcpy(vv->ilk, kol, sizeof kol);
+}
+
+/* Matrisi kurar; etiket dizisi cagirana ait */
+int *vezirKur(Dlx *x, int n)
+{
+    SatirListesi l = {0};
+    dlxOlustur(x, 2 * n, 2 * (2 * n - 1));
+    for (int r = 0; r < n; r++)
+        for (int c = 0; c < n; c++)
+        {
+            int s[4] = {r, n + c, 2 * n + (r + c), 2 * n + (2 * n - 1) + (r - c + n - 1)};
+            listeEkle(&l, s, 4, r * n + c);
+        }
+    int *etiket = listeyiYukle(&l, x, 0);
+    listeSerbest(&l);
+    return etiket;
+}
+
+/* Tum cozumleri sayar; ilk cozum vv->ilk'e */
+long long vezirSay(int n, VezirVeri *vv, Dlx *istatistik)
+{
+    Dlx x;
+    memset(vv, 0, sizeof *vv);
+    vv->n = n;
+    vv->dogru = 1;
+    vv->etiket = vezirKur(&x, n);
+    x.bulundu = vezirBulundu;
+    x.veri = vv;
+    long long say = dlxCoz(&x, 0);
+    if (!dlxSaglamMi(&x))
+        vv->dogru = 0;
+    if (istatistik)
+        *istatistik = x;
+    else
+        dlxSerbest(&x);
+    free(vv->etiket);
+    vv->etiket = NULL;
+    return say;
+}
+
+void vezirTahtasi(const int *kol, int n)
+{
+    for (int r = 0; r < n; r++)
+    {
+        printf("   ");
+        for (int c = 0; c < n; c++)
+        {
+            int acik = (r + c) % 2 == 0;
+            printf("\x1b[48;5;%dm\x1b[38;5;16m%s\x1b[0m", acik ? 223 : 137, kol[r] == c ? "♛ " : "  ");
+        }
+        printf("\n");
+    }
+}
+
+void vezirKomutu(int n)
+{
+    if (n < 1 || n > VEZIR_EN_BUYUK)
+    {
+        printf("n 1 ile %d arasında olmalı.\n", VEZIR_EN_BUYUK);
+        return;
+    }
+    VezirVeri vv;
+    Dlx x;
+    double t0 = simdiMs();
+    long long say = vezirSay(n, &vv, &x);
+    double sure = simdiMs() - t0;
+    printf("\n\x1b[1m%d vezir\x1b[0m – birbirini yemeyen yerleşimler\n\n", n);
+    if (say > 0)
+    {
+        vezirTahtasi(vv.ilk, n);
+        printf("\n   (bulunan ilk çözüm)\n");
+    }
+    printf("\n   Çözüm sayısı      : \x1b[1m%s\x1b[0m", binlik(say));
+    if (VEZIR_BILINEN[n] == say)
+        printf("  \x1b[32m✓ bilinen değerle aynı\x1b[0m");
+    else
+        printf("  \x1b[31m✗ bilinen değer %s\x1b[0m", binlik(VEZIR_BILINEN[n]));
+    printf("\n   Arama düğümü      : %s\n", binlik(x.ziyaret));
+    printf("   Bağ güncellemesi  : %s\n", binlik(x.guncelleme));
+    printf("   Süre              : %.1f ms\n", sure);
+    printf("   Matris            : %d satır, %d birincil + %d ikincil sütun\n\n",
+           x.satirSayisi, x.birincil, x.ikincil);
+    dlxSerbest(&x);
+}
+
 /* ---------- Komutlar ---------- */
 
 void kullanimYaz()
@@ -398,8 +519,9 @@ void kullanimYaz()
 int main(int argc, char **argv)
 {
     terminalHazirla();
-    (void)argc;
-    (void)argv;
-    kullanimYaz();
+    if (argc >= 2 && strcmp(argv[1], "vezir") == 0)
+        vezirKomutu(argc >= 3 ? atoi(argv[2]) : 8);
+    else
+        kullanimYaz();
     return 0;
 }
