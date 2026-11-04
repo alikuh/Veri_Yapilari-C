@@ -197,3 +197,41 @@ Karışık veride sıradan ağaç zaten makul yüksekliktedir ve döndürme yapm
 | Bağlantı yığını (`Dugum **`) | Özyinelemesiz ekleme/silme, döndürme doğrudan ebeveyn bağlantısına yazılır |
 | Yığın | Inorder (tek yığın) ve postorder (iki yığın) gezinme |
 | Kuyruk | Seviye sırası ve yükseklik ölçümü |
+
+## siralama_yarisi.c – Sıralama Yarışı 🏁
+
+Sekiz sıralama algoritması aynı diziyi ekranda yan yana sıralar. Her karşılaştırma ve her yazma bir zaman birimi sayılır: algoritmalar önce kendi kopyalarını sıralarken her işlemi bir olay günlüğüne kaydeder, sonra bütün günlükler aynı hızda oynatılır. Karşılaştırılan çubuklar sarı, yazılanlar kırmızı, bitenler yeşil görünür.
+
+```
+gcc -Wall -O2 siralama_yarisi.c -o siralama_yarisi.exe
+.\siralama_yarisi.exe                  # rastgele veriyle yarış
+.\siralama_yarisi.exe sirali           # desenler: rastgele, sirali, ters, neredeyse, azfarkli, eksili
+.\siralama_yarisi.exe ters 40          # desen ve boyut
+.\siralama_yarisi.exe karsilastir      # 10000 sayıda ölçüm (karsilastir 100000 de olur)
+.\siralama_yarisi.exe test             # 8 algoritma × 6 desen × 7 boyut, qsort ile karşılaştırma
+```
+
+Veri deseni sonucu değiştirir. Sıralı veride kabarcık ve eklemeli sıralama birinci gelir, seçmeli sıralama hep aynı sayıda karşılaştırma yaptığı için sonuncu kalır. Radix sıralama hiç karşılaştırma yapmaz.
+
+`karsilastir 10000`, rastgele veri:
+
+| Algoritma | Karşılaştırma | Yazma | ms |
+|---|---|---|---|
+| Kabarcık | 49.982.280 | 49.886.778 | 199,3 |
+| Seçmeli | 49.995.000 | 19.986 | 111,7 |
+| Eklemeli | 24.953.378 | 24.953.377 | 24,1 |
+| Birleştirme | 120.442 | 133.616 | 1,3 |
+| Hızlı | 192.081 | 69.034 | 1,0 |
+| Yığın | 235.283 | 248.302 | 0,9 |
+| Shell | 193.679 | 160.913 | 1,1 |
+| Radix | 0 | 40.000 | 0,3 |
+
+Süreler bu bilgisayarda, sayaç işlemleri dahil ölçülmüştür.
+
+| Veri yapısı | Nerede |
+|---|---|
+| Dinamik dizi | Olay günlüğü |
+| Yığın | Hızlı sıralama özyineleme yerine açık yığınla, derinlik O(log n) |
+| Max-heap (dizide) | Yığın sıralaması |
+| Bağlı liste kuyrukları | Radix sıralamanın kararlı kovaları |
+| Yardımcı dizi | Birleştirme sıralaması |
