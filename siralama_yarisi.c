@@ -884,7 +884,7 @@ int karsilastirKomutu(int n)
 void kullanimYaz()
 {
     printf("\nKullanım:\n"
-           "  siralama_yarisi.exe [desen] [n]    yarış (desen: rastgele, sirali, ters, neredeyse, azfarkli)\n"
+           "  siralama_yarisi.exe [desen] [n]    yarış (desen: rastgele, sirali, ters, neredeyse, azfarkli, eksili)\n"
            "  siralama_yarisi.exe karsilastir [n] büyük dizide ölçüm (varsayılan 10000)\n"
            "  siralama_yarisi.exe test           doğruluk testi\n");
 }
