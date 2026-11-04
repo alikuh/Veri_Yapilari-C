@@ -695,6 +695,57 @@ void sudokuKomutu(const char *metin)
     dlxSerbest(&x);
 }
 
+/* Uretici: satirlar karisik sirada eklenmis bos izgarayi coz -> rastgele dolu
+ * izgara. Sonra hucreleri rastgele sirayla silmeyi dene; cozum tekligini
+ * bozan silmeyi geri al. Sonuc "minimal" olur: kalan her ipucu gereklidir
+ * (bir ipucu o an silinemiyorsa, sonradan baska ipuclari gidince hic silinemez). */
+void sudokuUret(unsigned tohum, int g[81], int tam[81])
+{
+    int bos[81] = {0}, sira[81];
+    srand(tohum);
+    sudokuCoz(bos, tam, 1, 1, NULL);
+    memcpy(g, tam, 81 * sizeof(int));
+    for (int i = 0; i < 81; i++)
+        sira[i] = i;
+    for (int i = 80; i > 0; i--)
+    {
+        int j = rand() % (i + 1), t = sira[i];
+        sira[i] = sira[j];
+        sira[j] = t;
+    }
+    for (int i = 0; i < 81; i++)
+    {
+        int h = sira[i], eski = g[h];
+        g[h] = 0;
+        if (sudokuCoz(g, NULL, 2, 0, NULL) != 1)
+            g[h] = eski;
+    }
+}
+
+void sudokuUretKomutu(unsigned tohum)
+{
+    int g[81], tam[81], cozum[81];
+    double t0 = simdiMs();
+    sudokuUret(tohum, g, tam);
+    double sure = simdiMs() - t0;
+    Dlx x, ink;
+    int inkala[81];
+    sudokuCoz(g, cozum, 2, 0, &x);
+    sudokuOku(INKALA, inkala);
+    sudokuCoz(inkala, NULL, 2, 0, &ink);
+    printf("\n\x1b[1mYeni sudoku\x1b[0m – %d ipucu, tek çözümlü ve minimal\n\n", ipucuSayisi(g));
+    sudokuYaz(g, NULL);
+    printf("\n   Üretim süresi      : %.1f ms\n", sure);
+    printf("   Zorluk (arama)     : %s düğüm  (Inkala bulmacası: %s)\n", binlik(x.ziyaret), binlik(ink.ziyaret));
+    printf("   Aynısı için        : dans sudoku uret %u\n", tohum);
+    printf("   Çözümü görmek için : dans sudoku ");
+    for (int i = 0; i < 81; i++)
+        putchar(g[i] ? '0' + g[i] : '.');
+    printf("\n\n");
+    dlxSerbest(&x);
+    dlxSerbest(&ink);
+}
+
 /* ---------- Komutlar ---------- */
 
 void kullanimYaz()
@@ -713,6 +764,8 @@ int main(int argc, char **argv)
     terminalHazirla();
     if (argc >= 2 && strcmp(argv[1], "vezir") == 0)
         vezirKomutu(argc >= 3 ? atoi(argv[2]) : 8);
+    else if (argc >= 3 && strcmp(argv[1], "sudoku") == 0 && strcmp(argv[2], "uret") == 0)
+        sudokuUretKomutu(argc >= 4 ? (unsigned)strtoul(argv[3], NULL, 10) : (unsigned)time(NULL));
     else if (argc >= 2 && strcmp(argv[1], "sudoku") == 0)
         sudokuKomutu(argc >= 3 ? argv[2] : INKALA);
     else
