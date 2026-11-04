@@ -1173,6 +1173,184 @@ void pentominoKomutu(const Tahta *t, int karistir, int say)
     dlxSerbest(&x);
 }
 
+/* ---------- Canli izleme ----------
+ * Arama her satir sectiginde ve geri aldiginda adim geri cagrisi calisir.
+ * Once sessizce ilk cozume kadar kac adim surdugu olculur, sonra ayni arama
+ * (ayni sira, ayni sonuc) yaklasik 600 karede oynatilir. */
+
+typedef struct
+{
+    int sudokuMu;
+    Pento *pt;
+    SudokuVeri *sv;
+    int bulmaca[81];
+    long long adimNo, toplamAdim, atla;
+    long long yerlestirme, geriAlma;
+    long long bulAdim, bulYer, bulGeri; /* ilk cozum anindaki sayaclar */
+    int onceki, ciz, beklemeMs;
+} Izleyici;
+
+void izleCiz(Dlx *x, int k, Izleyici *iz)
+{
+    printf("\x1b[H\n");
+    if (iz->sudokuMu)
+    {
+        int g[81];
+        memcpy(g, iz->bulmaca, sizeof g);
+        for (int i = 0; i < k; i++)
+        {
+            int e = iz->sv->etiket[dlxSecilenSatir(x, i)];
+            g[e / 9] = e % 9 + 1;
+        }
+        printf("   \x1b[1mSudoku – arama canlı\x1b[0m\x1b[K\n\n");
+        printf("   ┌───────┬───────┬───────┐\x1b[K\n");
+        for (int r = 0; r < 9; r++)
+        {
+            if (r && r % 3 == 0)
+                printf("   ├───────┼───────┼───────┤\x1b[K\n");
+            printf("   ");
+            sudokuSatiri(iz->bulmaca, g, r);
+            printf("\x1b[K\n");
+        }
+        printf("   └───────┴───────┴───────┘\x1b[K\n");
+        printf("\n   Derinlik %2d/81\x1b[K\n", k);
+    }
+    else
+    {
+        Pento *pt = iz->pt;
+        pentoIzgaraKur(pt, x, k);
+        printf("   \x1b[1mPentomino %s – arama canlı\x1b[0m\x1b[K\n\n", pt->t->ad);
+        pentoYaz(pt->t, pt->izgara, pt->harfli);
+        int kullanildi = 0;
+        for (int r = 0; r < pt->t->R; r++)
+            for (int c = 0; c < pt->t->C; c++)
+                if (pt->izgara[r][c] >= 0)
+                    kullanildi |= 1 << pt->izgara[r][c];
+        printf("\n   Derinlik %2d/12   Kalan parçalar: ", k);
+        for (int p = 0; p < 12; p++)
+            if (kullanildi >> p & 1)
+                printf("\x1b[38;5;238m%c\x1b[0m ", PARCALAR[p].harf);
+            else
+                printf("\x1b[48;5;%dm\x1b[38;5;%dm%c\x1b[0m ", PARCALAR[p].arka, PARCALAR[p].yazi, PARCALAR[p].harf);
+        printf("\x1b[K\n");
+    }
+    printf("   Adım %s/%s   yerleştirme %s   geri alma %s\x1b[K\n", binlik(iz->adimNo), binlik(iz->toplamAdim),
+           binlik(iz->yerlestirme), binlik(iz->geriAlma));
+    fflush(stdout);
+}
+
+void izleAdim(Dlx *x, int k, void *v)
+{
+    Izleyici *iz = v;
+    iz->adimNo++;
+    if (k > iz->onceki)
+        iz->yerlestirme++;
+    else
+        iz->geriAlma++;
+    iz->onceki = k;
+    if (iz->ciz && iz->adimNo % iz->atla == 0)
+    {
+        izleCiz(x, k, iz);
+        bekle(iz->beklemeMs);
+    }
+}
+
+void izleBulundu(Dlx *x, int k, void *v)
+{
+    Izleyici *iz = v;
+    if (iz->sudokuMu)
+        sudokuBulundu(x, k, iz->sv);
+    else
+        pentoBulundu(x, k, iz->pt);
+    /* sayaclari cozum aninda dondur; aramanin geri sarilmasi cizilmez */
+    iz->bulAdim = iz->adimNo;
+    iz->bulYer = iz->yerlestirme;
+    iz->bulGeri = iz->geriAlma;
+    iz->ciz = 0;
+}
+
+/* hedef: tahta adi ya da "sudoku" */
+void izleKomutu(const char *hedef)
+{
+    const Tahta *t = tahtaBul(hedef);
+    int sudokuMu = strcmp(hedef, "sudoku") == 0;
+    if (!t && !sudokuMu)
+    {
+        printf("izle: 6x10 5x12 4x15 3x20 8x8 ya da sudoku\n");
+        return;
+    }
+    Izleyici iz;
+    Pento pt;
+    SudokuVeri sv;
+    Dlx x;
+    memset(&iz, 0, sizeof iz);
+    iz.sudokuMu = sudokuMu;
+    for (int tur = 0; tur < 2; tur++) /* 0: adimlari say, 1: oynat */
+    {
+        long long toplam = iz.bulAdim;
+        memset(&sv, 0, sizeof sv);
+        if (sudokuMu)
+        {
+            sudokuOku(INKALA, iz.bulmaca);
+            sv.etiket = sudokuKur(&x, iz.bulmaca, 0);
+        }
+        else
+            pentoKur(&pt, &x, t, 0, 0);
+        iz.pt = &pt;
+        iz.sv = &sv;
+        iz.adimNo = iz.yerlestirme = iz.geriAlma = 0;
+        iz.onceki = 0;
+        iz.toplamAdim = toplam;
+        iz.ciz = tur == 1 && animasyon;
+        iz.atla = toplam / 600 + 1;
+        iz.beklemeMs = toplam < 600 ? (int)(6000 / (toplam + 1)) : 16;
+        if (iz.beklemeMs > 120)
+            iz.beklemeMs = 120;
+        x.adim = izleAdim;
+        x.bulundu = izleBulundu;
+        x.veri = &iz;
+        if (iz.ciz)
+            printf("\x1b[2J\x1b[?25l");
+        dlxCoz(&x, 1);
+        if (tur == 1)
+        {
+            if (animasyon) /* son kare: bulunan cozum, ekranin basindan */
+                printf("\x1b[2J\x1b[H");
+            if (sudokuMu)
+            {
+                printf("\n   \x1b[1mSudoku – arama canlı\x1b[0m\n\n");
+                printf("   ┌───────┬───────┬───────┐\n");
+                for (int r = 0; r < 9; r++)
+                {
+                    if (r && r % 3 == 0)
+                        printf("   ├───────┼───────┼───────┤\n");
+                    printf("   ");
+                    sudokuSatiri(iz.bulmaca, sv.ilk, r);
+                    printf("\n");
+                }
+                printf("   └───────┴───────┴───────┘\n\n");
+                printf("   \x1b[32mÇözüm bulundu\x1b[0m\n\n");
+            }
+            else
+            {
+                printf("\n   \x1b[1mPentomino %s – arama canlı\x1b[0m\n\n", t->ad);
+                pentoYaz(t, pt.ilk, pt.ilkHarfli);
+                printf("\n   \x1b[32mÇözüm bulundu\x1b[0m\n\n");
+            }
+            printf("   İlk çözüm %s adımda: %s yerleştirme, %s geri alma.\n", binlik(iz.bulAdim),
+                   binlik(iz.bulYer), binlik(iz.bulGeri));
+            printf("   Geri almalarda bellek ayrılmadı: çıkarılan düğümler eski bağlarını hatırlıyordu.\n\n");
+            if (animasyon)
+                printf("\x1b[?25h");
+        }
+        if (sudokuMu)
+            free(sv.etiket);
+        else
+            free(pt.etiket);
+        dlxSerbest(&x);
+    }
+}
+
 /* ---------- Test ---------- */
 
 int testSayisi = 0, testHatasi = 0;
@@ -1380,6 +1558,8 @@ int main(int argc, char **argv)
         else
             pentominoKomutu(t, karistir, say);
     }
+    else if (argc >= 2 && strcmp(argv[1], "izle") == 0)
+        izleKomutu(argc >= 3 ? argv[2] : "6x10");
     else if (argc >= 2 && strcmp(argv[1], "test") == 0)
         return testKomutu();
     else if (argc >= 2 && strcmp(argv[1], "vezir") == 0)
