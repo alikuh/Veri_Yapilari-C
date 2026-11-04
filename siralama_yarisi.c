@@ -358,6 +358,55 @@ void shellSirala(Siralayici *s)
     }
 }
 
+/* Radix (LSD, taban 10): hic karsilastirma yapmaz. Sayilar en dusuk basamaktan
+   baslayarak 10 kovaya dagitilir, kovalar sirayla geri toplanir. Kovalar bagli
+   liste kuyrugudur: ayni kovaya ilk giren ilk cikar, bu da siralamayi kararli
+   kilar ve onceki basamaklarin duzeni bozulmaz. Eksi sayilar icin degerler en
+   kucuge gore kaydirilir. */
+void radixSirala(Siralayici *s)
+{
+    if (s->n < 2)
+        return;
+    int enKucuk = s->a[0], enBuyuk = s->a[0];
+    for (int i = 1; i < s->n; i++)
+    {
+        if (s->a[i] < enKucuk)
+            enKucuk = s->a[i];
+        if (s->a[i] > enBuyuk)
+            enBuyuk = s->a[i];
+    }
+    long long aralik = (long long)enBuyuk - enKucuk;
+
+    int *sonraki = malloc(s->n * sizeof(int)); /* sonraki[i]: kuyrukta i'den sonraki eleman */
+    int *deger = malloc(s->n * sizeof(int));
+    int bas[10], kuyrukSonu[10];
+
+    for (long long basamak = 1; aralik / basamak > 0; basamak *= 10)
+    {
+        memcpy(deger, s->a, s->n * sizeof(int));
+        for (int k = 0; k < 10; k++)
+            bas[k] = kuyrukSonu[k] = -1;
+
+        for (int i = 0; i < s->n; i++) /* enqueue: sira korunur */
+        {
+            int k = (int)((((long long)deger[i] - enKucuk) / basamak) % 10);
+            sonraki[i] = -1;
+            if (bas[k] < 0)
+                bas[k] = i;
+            else
+                sonraki[kuyrukSonu[k]] = i;
+            kuyrukSonu[k] = i;
+        }
+
+        int yer = 0;
+        for (int k = 0; k < 10; k++) /* dequeue: kova 0'dan 9'a */
+            for (int i = bas[k]; i >= 0; i = sonraki[i])
+                yaz(s, yer++, deger[i]);
+    }
+    free(sonraki);
+    free(deger);
+}
+
 /* ---------- Algoritma tablosu ---------- */
 
 typedef struct
@@ -376,6 +425,7 @@ Algoritma algoritmalar[] = {
     {"Hızlı", "O(n log n)", hizliSirala, 0},
     {"Yığın", "O(n log n)", yiginSirala, 0},
     {"Shell", "~O(n^1.3)", shellSirala, 0},
+    {"Radix", "O(n·k)", radixSirala, 0},
 };
 #define ALGORITMA_SAYISI (int)(sizeof(algoritmalar) / sizeof(algoritmalar[0]))
 
