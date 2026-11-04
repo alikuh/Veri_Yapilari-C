@@ -4,7 +4,10 @@
  * Sekiz siralama algoritmasi ayni diziyi ekranda yan yana siralar. Her
  * karsilastirma ve her yazma bir zaman birimi sayilir: kim gercekten az is yapiyor?
  * Derle:  gcc -Wall -O2 siralama_yarisi.c -o siralama_yarisi.exe
- * Calistir: .\siralama_yarisi.exe
+ * Calistir: .\siralama_yarisi.exe                yaris (rastgele veri)
+ *           .\siralama_yarisi.exe ters 40        desen ve boyut sec
+ *           .\siralama_yarisi.exe karsilastir    10000 sayida olcum
+ *           .\siralama_yarisi.exe test           dogruluk testi
  */
 
 #include <stdio.h>
@@ -654,7 +657,7 @@ void bitisSiralariniHesapla(Panel *paneller, int *sira)
 
 void ozetYaz(Panel *paneller, const int *sira)
 {
-    printf("\n  \x1b[1;97mSıra  Algoritma     Karmaşıklık   Karşılaştırma     Yazma    Toplam iş\x1b[0m\n");
+    printf("\n  \x1b[1;97mSıra  Algoritma     Karmaşıklık   Karşılaştırma     Yazma         Adım\x1b[0m\n");
     for (int r = 1; r <= ALGORITMA_SAYISI; r++)
     {
         for (int k = 0; k < ALGORITMA_SAYISI; k++)
@@ -668,6 +671,7 @@ void ozetYaz(Panel *paneller, const int *sira)
             printf("%14lld %9lld %12ld\n", s->karsilastirma, s->yazma, s->olaySayisi);
         }
     }
+    printf("  \x1b[2mAdım: karşılaştırma + yer değiştirme + yazma. Yer değiştirme tek adım ama iki yazma sayılır.\x1b[0m\n");
 }
 
 void yaris(Desen desen, int istenenN)
@@ -819,16 +823,130 @@ int testKomutu()
     return hata ? 1 : 0;
 }
 
+/* ---------- Buyuk dizide olcum ---------- */
+
+double simdiMs()
+{
+#ifdef _WIN32
+    LARGE_INTEGER frekans, an;
+    QueryPerformanceFrequency(&frekans);
+    QueryPerformanceCounter(&an);
+    return 1000.0 * an.QuadPart / frekans.QuadPart;
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000.0 + ts.tv_nsec / 1e6;
+#endif
+}
+
+/* Gunluk tutulmaz, sadece sayilir ve sure olculur. Sonuc yanlissa 1 doner. */
+int karsilastirKomutu(int n)
+{
+    Desen desenler[] = {DESEN_RASTGELE, DESEN_SIRALI, DESEN_TERS, DESEN_AZ_FARKLI};
+    int *veri = malloc(n * sizeof(int)), *beklenen = malloc(n * sizeof(int));
+    int hata = 0;
+    srand(11);
+
+    printf("\x1b[1;97m%d sayı\x1b[0m \x1b[2m(süre bu bilgisayarda, sayaç işlemleri dahil)\x1b[0m\n", n);
+    for (int d = 0; d < (int)(sizeof(desenler) / sizeof(desenler[0])); d++)
+    {
+        veriUret(desenler[d], n, veri);
+        memcpy(beklenen, veri, n * sizeof(int));
+        qsort(beklenen, n, sizeof(int), tamsayiKarsilastir);
+        printf("\n  \x1b[1m%-10s\x1b[0m    \x1b[2mkarşılaştırma        yazma          ms\x1b[0m\n", desenAdi[desenler[d]]);
+
+        for (int k = 0; k < ALGORITMA_SAYISI; k++)
+        {
+            printf("  ");
+            hizaliYaz(algoritmalar[k].ad, 12);
+            if (algoritmalar[k].kareSure && n > 20000)
+            {
+                printf("  \x1b[2matlandı: O(n²) bu boyutta çok uzun sürer\x1b[0m\n");
+                continue;
+            }
+            Siralayici s;
+            siralayiciBaslat(&s, veri, n, 0);
+            double t = simdiMs();
+            algoritmalar[k].sirala(&s);
+            t = simdiMs() - t;
+            int dogru = memcmp(s.a, beklenen, n * sizeof(int)) == 0;
+            hata += !dogru;
+            printf("%15lld %12lld %11.1f%s\n", s.karsilastirma, s.yazma, t, dogru ? "" : "  \x1b[1;91mYANLIŞ\x1b[0m");
+            fflush(stdout);
+            siralayiciBitir(&s);
+        }
+    }
+    free(veri);
+    free(beklenen);
+    return hata ? 1 : 0;
+}
+
+void kullanimYaz()
+{
+    printf("\nKullanım:\n"
+           "  siralama_yarisi.exe [desen] [n]    yarış (desen: rastgele, sirali, ters, neredeyse, azfarkli)\n"
+           "  siralama_yarisi.exe karsilastir [n] büyük dizide ölçüm (varsayılan 10000)\n"
+           "  siralama_yarisi.exe test           doğruluk testi\n");
+}
+
 int main(int argc, char *argv[])
 {
     terminalHazirla();
     int sonuc = 0;
-    if (argc > 1 && strcmp(argv[1], "test") == 0)
+    const char *komut = argc > 1 ? argv[1] : "";
+
+    if (strcmp(komut, "test") == 0)
+    {
         sonuc = testKomutu();
+    }
+    else if (strcmp(komut, "karsilastir") == 0)
+    {
+        int n = argc > 2 ? atoi(argv[2]) : 10000;
+        if (n < 1 || n > 10000000)
+        {
+            printf("n 1 ile 10000000 arasında olmalı.\n");
+            sonuc = 1;
+        }
+        else
+        {
+            sonuc = karsilastirKomutu(n);
+        }
+    }
+    else if (strcmp(komut, "yardim") == 0)
+    {
+        kullanimYaz();
+    }
     else
     {
-        srand((unsigned)time(NULL));
-        yaris(DESEN_RASTGELE, 0);
+        /* Desen ve boyut herhangi bir sirada verilebilir: "ters 40" ya da "40 ters" */
+        Desen desen = DESEN_RASTGELE;
+        int n = 0;
+        for (int i = 1; i < argc && sonuc == 0; i++)
+        {
+            int bulundu = 0;
+            for (int d = 0; d < DESEN_SAYISI; d++)
+                if (strcmp(argv[i], desenAdi[d]) == 0)
+                {
+                    desen = (Desen)d;
+                    bulundu = 1;
+                }
+            if (!bulundu && atoi(argv[i]) >= 8 && atoi(argv[i]) <= 1000)
+            {
+                n = atoi(argv[i]);
+                bulundu = 1;
+            }
+            if (!bulundu)
+            {
+                printf("\"%s\" anlaşılmadı. n 8 ile 1000 arasında olmalı (ekrana sığdığı kadarı gösterilir).\n", argv[i]);
+                kullanimYaz();
+                sonuc = 1;
+            }
+        }
+        if (sonuc == 0)
+        {
+            srand((unsigned)time(NULL));
+            yaris(desen, n);
+        }
     }
     fflush(stdout);
     return sonuc;
