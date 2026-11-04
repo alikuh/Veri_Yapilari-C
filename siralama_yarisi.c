@@ -212,6 +212,99 @@ void eklemeliSirala(Siralayici *s)
     }
 }
 
+/* ---------- O(n log n) algoritmalar ---------- */
+
+/* Birlestirme: iki yariyi ayri ayri sirala, sonra fermuar gibi birlestir.
+   Esitlikte soldaki once gelir: kararli (stable). Ek bellek O(n). */
+void birlestirmeAdimi(Siralayici *s, int *yardimci, int bas, int son)
+{
+    if (son - bas < 1)
+        return;
+    int orta = bas + (son - bas) / 2;
+    birlestirmeAdimi(s, yardimci, bas, orta);
+    birlestirmeAdimi(s, yardimci, orta + 1, son);
+
+    memcpy(yardimci + bas, s->a + bas, (son - bas + 1) * sizeof(int));
+    int i = bas, j = orta + 1, k = bas;
+    while (i <= orta && j <= son)
+    {
+        if (degerKucukMu(s, yardimci[j], yardimci[i], j, i))
+            yaz(s, k++, yardimci[j++]);
+        else
+            yaz(s, k++, yardimci[i++]);
+    }
+    while (i <= orta)
+        yaz(s, k++, yardimci[i++]);
+    while (j <= son)
+        yaz(s, k++, yardimci[j++]);
+}
+
+void birlestirmeSirala(Siralayici *s)
+{
+    int *yardimci = malloc((s->n > 0 ? s->n : 1) * sizeof(int));
+    birlestirmeAdimi(s, yardimci, 0, s->n - 1);
+    free(yardimci);
+}
+
+/* Hizli: pivot ucun ortancasi (sirali veride kotulesmesin diye), bolme Hoare
+   yontemiyle (cok tekrar eden degerlerde de dengeli). Ozyineleme yerine yigin:
+   buyuk parca yigina atilir, kucukle devam edilir, yigin O(log n)'i gecmez. */
+int hoareBol(Siralayici *s, int bas, int son)
+{
+    int orta = bas + (son - bas) / 2;
+    if (kucukMu(s, orta, bas))
+        degistir(s, orta, bas);
+    if (kucukMu(s, son, bas))
+        degistir(s, son, bas);
+    if (kucukMu(s, son, orta))
+        degistir(s, son, orta);
+    int pivot = s->a[orta];
+
+    int i = bas - 1, j = son + 1;
+    while (1)
+    {
+        do
+            i++;
+        while (degerKucukMu(s, s->a[i], pivot, i, orta));
+        do
+            j--;
+        while (degerKucukMu(s, pivot, s->a[j], orta, j));
+        if (i >= j)
+            return j;
+        degistir(s, i, j);
+    }
+}
+
+void hizliSirala(Siralayici *s)
+{
+    int yigin[2 * 64], tepe = 0;
+    if (s->n < 2)
+        return;
+    yigin[tepe++] = 0;
+    yigin[tepe++] = s->n - 1;
+    while (tepe > 0)
+    {
+        int son = yigin[--tepe], bas = yigin[--tepe]; /* pop */
+        while (bas < son)
+        {
+            int p = hoareBol(s, bas, son);
+            /* Buyuk parcayi sonraya birak, kucukle devam et */
+            if (p - bas < son - p)
+            {
+                yigin[tepe++] = p + 1;
+                yigin[tepe++] = son;
+                son = p;
+            }
+            else
+            {
+                yigin[tepe++] = bas;
+                yigin[tepe++] = p;
+                bas = p + 1;
+            }
+        }
+    }
+}
+
 /* ---------- Algoritma tablosu ---------- */
 
 typedef struct
@@ -226,6 +319,8 @@ Algoritma algoritmalar[] = {
     {"Kabarcık", "O(n²)", kabarcikSirala, 1},
     {"Seçmeli", "O(n²)", secmeliSirala, 1},
     {"Eklemeli", "O(n²)", eklemeliSirala, 1},
+    {"Birleştirme", "O(n log n)", birlestirmeSirala, 0},
+    {"Hızlı", "O(n log n)", hizliSirala, 0},
 };
 #define ALGORITMA_SAYISI (int)(sizeof(algoritmalar) / sizeof(algoritmalar[0]))
 
