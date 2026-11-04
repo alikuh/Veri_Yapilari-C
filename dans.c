@@ -68,6 +68,12 @@ double simdiMs()
 #endif
 }
 
+/* Saniyeden ince tohum: ayni saniyede iki calistirma da farkli olsun */
+unsigned rastgeleTohum()
+{
+    return (unsigned)time(NULL) * 2654435761u ^ (unsigned)(simdiMs() * 1000.0);
+}
+
 /* Binlik ayiricili sayi: 1234567 -> "1.234.567" */
 const char *binlik(long long x)
 {
@@ -1137,7 +1143,7 @@ void pentominoKomutu(const Tahta *t, int karistir, int say)
     Pento pt;
     Dlx x;
     if (karistir)
-        srand((unsigned)time(NULL));
+        srand(rastgeleTohum());
     double t0 = simdiMs();
     pentoKur(&pt, &x, t, karistir, say);
     dlxCoz(&x, say ? 0 : 1);
@@ -1520,20 +1526,45 @@ int testKomutu()
 
 void kullanimYaz()
 {
-    printf("\n\x1b[1mDans Eden Bağlar\x1b[0m – tek veri yapısı, üç bulmaca\n\n");
-    printf("  dans sudoku [81 karakter]     sudoku çöz (boş hücre: . veya 0)\n");
-    printf("  dans sudoku uret [tohum]      tek çözümlü yeni sudoku üret\n");
-    printf("  dans vezir [n]                n vezir: tüm çözümleri say\n");
-    printf("  dans pentomino [tahta] [say]  tahtalar: 6x10 5x12 4x15 3x20 8x8\n");
-    printf("  dans izle [tahta|sudoku]      aramayı canlı izle\n");
-    printf("  dans test                     doğruluk testi\n\n");
+    printf("   \x1b[1mKomutlar\x1b[0m\n");
+    printf("   dans sudoku                       dünyanın en zor sudokusu (Inkala)\n");
+    printf("   dans sudoku <81 karakter>         kendi bulmacan (boş hücre: . ya da 0)\n");
+    printf("   dans sudoku uret [tohum]          tek çözümlü, minimal yeni bulmaca\n");
+    printf("   dans vezir [n]                    n vezir, tüm çözümler (n ≤ %d)\n", VEZIR_EN_BUYUK);
+    printf("   dans pentomino [tahta]            ilk döşeme; tahtalar: 6x10 5x12 4x15 3x20 8x8\n");
+    printf("   dans pentomino [tahta] say        bütün farklı döşemeleri say\n");
+    printf("   dans pentomino [tahta] karistir   her seferinde başka döşeme\n");
+    printf("   dans pentomino parcalar           12 parça ve yönleri\n");
+    printf("   dans izle [tahta|sudoku]          aramayı canlı izle\n");
+    printf("   dans test                         doğruluk testi\n\n");
+}
+
+/* Argumansiz calisinca: fikir, rastgele bir dosemeyle birlikte */
+void tanitim()
+{
+    Pento pt;
+    Dlx x;
+    srand(rastgeleTohum());
+    pentoKur(&pt, &x, &TAHTALAR[0], 1, 0);
+    dlxCoz(&x, 1);
+    printf("\n   \x1b[1mDans Eden Bağlar\x1b[0m – Knuth'un Algoritma X'i\n\n");
+    printf("   Listeden çıkarılan düğüm kendi bağlarını unutmaz; geri takmak için\n");
+    printf("   iki atama yeter. Bu tek fikirle aynı motor sudoku, n vezir ve\n");
+    printf("   pentomino çözüyor: hepsi \"tam örtü\" problemine çevriliyor.\n\n");
+    pentoYaz(pt.t, pt.ilk, pt.ilkHarfli);
+    printf("\n   \x1b[38;5;245m6x10 pentomino – %s bağ güncellemesinde bulundu.\n", binlik(x.guncelleme));
+    printf("   Her çalıştırmada başka bir döşeme: 2.339 farklısı var.\x1b[0m\n\n");
+    free(pt.etiket);
+    dlxSerbest(&x);
+    kullanimYaz();
 }
 
 int main(int argc, char **argv)
 {
     terminalHazirla();
     yonleriHazirla();
-    if (argc >= 2 && strcmp(argv[1], "pentomino") == 0)
+    const char *komut = argc >= 2 ? argv[1] : "";
+    if (strcmp(komut, "pentomino") == 0)
     {
         const Tahta *t = &TAHTALAR[0];
         int karistir = 0, parcalar = 0, say = 0;
@@ -1558,17 +1589,26 @@ int main(int argc, char **argv)
         else
             pentominoKomutu(t, karistir, say);
     }
-    else if (argc >= 2 && strcmp(argv[1], "izle") == 0)
+    else if (strcmp(komut, "izle") == 0)
         izleKomutu(argc >= 3 ? argv[2] : "6x10");
-    else if (argc >= 2 && strcmp(argv[1], "test") == 0)
+    else if (strcmp(komut, "test") == 0)
         return testKomutu();
-    else if (argc >= 2 && strcmp(argv[1], "vezir") == 0)
+    else if (strcmp(komut, "vezir") == 0)
         vezirKomutu(argc >= 3 ? atoi(argv[2]) : 8);
-    else if (argc >= 3 && strcmp(argv[1], "sudoku") == 0 && strcmp(argv[2], "uret") == 0)
-        sudokuUretKomutu(argc >= 4 ? (unsigned)strtoul(argv[3], NULL, 10) : (unsigned)time(NULL));
-    else if (argc >= 2 && strcmp(argv[1], "sudoku") == 0)
+    else if (strcmp(komut, "sudoku") == 0 && argc >= 3 && strcmp(argv[2], "uret") == 0)
+        sudokuUretKomutu(argc >= 4 ? (unsigned)strtoul(argv[3], NULL, 10) : rastgeleTohum());
+    else if (strcmp(komut, "sudoku") == 0)
         sudokuKomutu(argc >= 3 ? argv[2] : INKALA);
+    else if (komut[0] == '\0')
+        tanitim();
     else
+    {
+        if (strcmp(komut, "yardim") != 0)
+            printf("\n   Bilinmeyen komut: %s\n", komut);
+        printf("\n");
         kullanimYaz();
+        return strcmp(komut, "yardim") != 0;
+    }
+    fflush(stdout);
     return 0;
 }
