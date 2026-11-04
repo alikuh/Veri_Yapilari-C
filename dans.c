@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <stdarg.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -1172,6 +1173,171 @@ void pentominoKomutu(const Tahta *t, int karistir, int say)
     dlxSerbest(&x);
 }
 
+/* ---------- Test ---------- */
+
+int testSayisi = 0, testHatasi = 0;
+
+void kontrol(int kosul, const char *bicim, ...)
+{
+    va_list ap;
+    testSayisi++;
+    if (!kosul)
+        testHatasi++;
+    printf("   %s ", kosul ? "\x1b[32m✓\x1b[0m" : "\x1b[31m✗\x1b[0m");
+    va_start(ap, bicim);
+    vprintf(bicim, ap);
+    va_end(ap);
+    printf("\n");
+    fflush(stdout);
+}
+
+/* Knuth'un makalesindeki 6x7 ornek: tek cozum {A D}, {B G}, {C E F} */
+int knuthSatirlari[8], knuthAdet;
+void knuthBulundu(Dlx *x, int k, void *v)
+{
+    (void)v;
+    knuthAdet = k;
+    for (int i = 0; i < k && i < 8; i++)
+        knuthSatirlari[i] = dlxSecilenSatir(x, i);
+}
+
+void testKnuth()
+{
+    const int satirlar[6][3] = {{2, 4, 5}, {0, 3, 6}, {1, 2, 5}, {0, 3, -1}, {1, 6, -1}, {3, 4, 6}};
+    Dlx x;
+    dlxOlustur(&x, 7, 0);
+    for (int i = 0; i < 6; i++)
+        dlxSatirEkle(&x, satirlar[i], satirlar[i][2] < 0 ? 2 : 3);
+    x.bulundu = knuthBulundu;
+    int saglamOnce = dlxSaglamMi(&x);
+    long long say = dlxCoz(&x, 0);
+    int maske = 0;
+    for (int i = 0; i < knuthAdet; i++)
+        maske |= 1 << knuthSatirlari[i];
+    kontrol(say == 1 && knuthAdet == 3 && maske == ((1 << 0) | (1 << 3) | (1 << 4)),
+            "Knuth örneği: tek çözüm, satırlar {C E F} {A D} {B G}");
+    kontrol(saglamOnce && dlxSaglamMi(&x), "Knuth örneği: arama sonrası bağlar eski haline döndü");
+    dlxSerbest(&x);
+}
+
+void testVezir()
+{
+    int hepsi = 1, saglam = 1;
+    for (int n = 1; n <= 12; n++)
+    {
+        VezirVeri vv;
+        Dlx x;
+        long long say = vezirSay(n, &vv, &x);
+        if (say != VEZIR_BILINEN[n] || !vv.dogru)
+        {
+            hepsi = 0;
+            printf("     n=%d: %lld (beklenen %lld)\n", n, say, VEZIR_BILINEN[n]);
+        }
+        saglam &= dlxSaglamMi(&x);
+        dlxSerbest(&x);
+    }
+    kontrol(hepsi, "N vezir, n = 1..12: sayılar bilinenlerle aynı, her çözüm kurala uygun");
+    kontrol(saglam, "N vezir: her aramadan sonra yapı sağlam");
+}
+
+void testSudoku()
+{
+    const char *beklenen = "812753649943682175675491283154237896369845721287169534521974368438526917796318452";
+    int g[81], c[81], dolu[81], bos[81] = {0};
+    Dlx x;
+    sudokuOku(INKALA, g);
+    long long say = sudokuCoz(g, c, 0, 0, &x);
+    sudokuOku(beklenen, dolu);
+    kontrol(say == 1 && memcmp(c, dolu, sizeof c) == 0 && sudokuGecerliMi(g, c),
+            "Inkala sudokusu: tek çözüm, yayımlanan çözümle aynı");
+    kontrol(dlxSaglamMi(&x), "Inkala: tüm çözümler arandıktan sonra yapı sağlam");
+    dlxSerbest(&x);
+
+    say = sudokuCoz(bos, c, 2, 0, &x);
+    kontrol(say == 2 && sudokuGecerliMi(NULL, c) && dlxSaglamMi(&x),
+            "Boş ızgara: 2'de durdu, bulduğu ızgara geçerli, yapı sağlam");
+    dlxSerbest(&x);
+
+    int celiski[81] = {5, 5};
+    kontrol(sudokuCoz(celiski, NULL, 0, 0, NULL) == 0, "Aynı satırda iki 5: çözümsüz");
+    char uzun[90];
+    strcpy(uzun, beklenen);
+    strcat(uzun, "1");
+    kontrol(!sudokuOku("123", g) && !sudokuOku("12a", g) && !sudokuOku(uzun, g) && sudokuOku(beklenen, g),
+            "Giriş: kısa, yabancı harfli ve 82 hücreli reddedildi, doğrusu kabul");
+
+    int iyi = 1, minimal = 1;
+    for (unsigned tohum = 1; tohum <= 15; tohum++)
+    {
+        int u[81], tam[81], cz[81];
+        sudokuUret(tohum, u, tam);
+        if (!sudokuGecerliMi(NULL, tam) || sudokuCoz(u, cz, 2, 0, NULL) != 1 || memcmp(cz, tam, sizeof cz) != 0)
+            iyi = 0;
+        for (int h = 0; h < 81 && minimal; h++)
+            if (u[h])
+            {
+                int eski = u[h];
+                u[h] = 0;
+                if (sudokuCoz(u, NULL, 2, 0, NULL) < 2)
+                    minimal = 0;
+                u[h] = eski;
+            }
+    }
+    kontrol(iyi, "Üretici, 15 tohum: her bulmacanın tek çözümü var ve o da üretilen ızgara");
+    kontrol(minimal, "Üretici: hiçbir ipucu silinemiyor (minimal)");
+}
+
+/* Bir tahtayi say; kisit 1 ise farkli, 0 ise tum cozumleri dondurur */
+long long pentoTestSay(const Tahta *t, int kisit, int *dogru, int *saglam)
+{
+    Pento pt;
+    Dlx x;
+    pentoKur(&pt, &x, t, 0, kisit);
+    dlxCoz(&x, 0);
+    *dogru &= pt.dogru;
+    *saglam &= dlxSaglamMi(&x);
+    long long sonuc = kisit ? pt.toplam / pt.grupBoyu : x.cozumSayisi;
+    free(pt.etiket);
+    dlxSerbest(&x);
+    return sonuc;
+}
+
+void testPentomino()
+{
+    const int beklenenYon[12] = {8, 2, 8, 8, 8, 4, 4, 4, 4, 1, 8, 4};
+    kontrol(memcmp(yonSayisi, beklenenYon, sizeof beklenenYon) == 0 && toplamYon() == 63,
+            "12 parçanın yön sayıları (toplam 63)");
+    int dogru = 1, saglam = 1;
+    for (int i = 0; i < TAHTA_SAYISI; i++)
+    {
+        const Tahta *t = &TAHTALAR[i];
+        double t0 = simdiMs();
+        long long farkli = pentoTestSay(t, 1, &dogru, &saglam);
+        kontrol(farkli == t->bilinen, "Pentomino %-4s: %s farklı döşeme (%.0f ms)", t->ad, binlik(farkli),
+                simdiMs() - t0);
+    }
+    /* Simetri hilesi olmadan kaba sayim ayni sonucu vermeli */
+    long long kaba3 = pentoTestSay(tahtaBul("3x20"), 0, &dogru, &saglam);
+    long long kaba4 = pentoTestSay(tahtaBul("4x15"), 0, &dogru, &saglam);
+    long long kaba8 = pentoTestSay(tahtaBul("8x8"), 0, &dogru, &saglam);
+    kontrol(kaba3 == 2 * 4 && kaba4 == 368 * 4 && kaba8 == 65 * 8,
+            "Hilesiz sayım: 3x20=%s, 4x15=%s, 8x8=%s (farklı × simetri)", binlik(kaba3), binlik(kaba4), binlik(kaba8));
+    kontrol(dogru, "Bulunan her döşeme tahtayı tam kaplıyor, 12 parça birer kez");
+    kontrol(saglam, "Pentomino: her aramadan sonra yapı sağlam");
+}
+
+int testKomutu()
+{
+    double t0 = simdiMs();
+    printf("\n\x1b[1mTest\x1b[0m\n\n");
+    testKnuth();
+    testVezir();
+    testSudoku();
+    testPentomino();
+    printf("\n   %d kontrol, %d hata (%.1f sn)\n\n", testSayisi, testHatasi, (simdiMs() - t0) / 1000);
+    return testHatasi ? 1 : 0;
+}
+
 /* ---------- Komutlar ---------- */
 
 void kullanimYaz()
@@ -1214,6 +1380,8 @@ int main(int argc, char **argv)
         else
             pentominoKomutu(t, karistir, say);
     }
+    else if (argc >= 2 && strcmp(argv[1], "test") == 0)
+        return testKomutu();
     else if (argc >= 2 && strcmp(argv[1], "vezir") == 0)
         vezirKomutu(argc >= 3 ? atoi(argv[2]) : 8);
     else if (argc >= 3 && strcmp(argv[1], "sudoku") == 0 && strcmp(argv[2], "uret") == 0)
