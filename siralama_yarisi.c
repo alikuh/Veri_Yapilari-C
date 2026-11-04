@@ -429,6 +429,24 @@ Algoritma algoritmalar[] = {
 };
 #define ALGORITMA_SAYISI (int)(sizeof(algoritmalar) / sizeof(algoritmalar[0]))
 
+/* ---------- Metin yardimcilari ---------- */
+
+/* Ekranda kac harf yer kaplar: UTF-8 devam baytlari (10xxxxxx) sayilmaz.
+   printf'in %-12s'i bayt saydigi icin Turkce harfli adlar kayiyordu. */
+int gorunenUzunluk(const char *s)
+{
+    int n = 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++)
+        if ((*p & 0xC0) != 0x80)
+            n++;
+    return n;
+}
+
+void hizaliYaz(const char *s, int genislik)
+{
+    printf("%s%*s", s, genislik > gorunenUzunluk(s) ? genislik - gorunenUzunluk(s) : 0, "");
+}
+
 /* ---------- Veri desenleri ---------- */
 
 typedef enum
@@ -508,6 +526,96 @@ void olaylariUygula(int *a, const Olay *olaylar, long adet)
     }
 }
 
+/* ---------- Panel ----------
+ * Her algoritmanin oynatma durumu: dizinin o anki hali, gunlukte nerede
+ * kalindigi ve son olayin vurgulanacak konumlari.
+ */
+
+typedef struct
+{
+    Siralayici kayit; /* algoritmanin tam gunlugu */
+    int *a;           /* oynatilan dizi */
+    long konum;       /* gunlukte siradaki olay */
+    long long karsilastirma, yazma;
+    int vurguI, vurguJ, vurguTur;
+    int bitisSirasi; /* 0: devam ediyor */
+} Panel;
+
+int panelYuk, enKucukDeger, enBuyukDeger;
+
+/* Bir panelin s. satirini yazar (0: ad, 1: sayaclar, 2..: cubuklar) */
+void panelSatiri(Panel *p, Algoritma *al, int satir, int genislik)
+{
+    int n = p->kayit.n;
+    if (satir == 0)
+    {
+        printf("\x1b[1;97m");
+        hizaliYaz(al->ad, 12);
+        printf("\x1b[0m");
+        if (p->bitisSirasi > 0)
+            printf("\x1b[1;92m%2d. \xE2\x9C\x93\x1b[0m", p->bitisSirasi); /* ✓ */
+        else
+            printf("     ");
+        printf("%*s", genislik - 17 > 0 ? genislik - 17 : 0, "");
+        return;
+    }
+    if (satir == 1)
+    {
+        char sayac[64];
+        int u = snprintf(sayac, sizeof(sayac), "K %lld  Y %lld", p->karsilastirma, p->yazma);
+        printf("\x1b[2m%s\x1b[0m%*s", sayac, genislik - u > 0 ? genislik - u : 0, "");
+        return;
+    }
+
+    /* Cubuk satiri: yukaridan asagi. Her satir 8 kademe: ▁▂▃▄▅▆▇█ */
+    static const char *kademe[] = {" ", "\xE2\x96\x81", "\xE2\x96\x82", "\xE2\x96\x83", "\xE2\x96\x84",
+                                   "\xE2\x96\x85", "\xE2\x96\x86", "\xE2\x96\x87", "\xE2\x96\x88"};
+    int seviye = panelYuk - 1 - (satir - 2);
+    long aralik = (long)enBuyukDeger - enKucukDeger + 1;
+    int sonRenk = -1;
+    for (int i = 0; i < n; i++)
+    {
+        int birim = (int)(((long)p->a[i] - enKucukDeger + 1) * panelYuk * 8 / aralik);
+        int doluluk = birim - seviye * 8;
+        if (doluluk < 0)
+            doluluk = 0;
+        if (doluluk > 8)
+            doluluk = 8;
+
+        int renk = 252;
+        if (p->bitisSirasi > 0)
+            renk = 46;
+        else if (i == p->vurguI || i == p->vurguJ)
+            renk = p->vurguTur == OLAY_KARSILASTIR ? 226 : 196;
+        if (renk != sonRenk)
+        {
+            printf("\x1b[38;5;%dm", renk);
+            sonRenk = renk;
+        }
+        printf("%s", kademe[doluluk]);
+    }
+    printf("\x1b[0m%*s", genislik - n > 0 ? genislik - n : 0, "");
+}
+
+/* Butun panelleri izgara halinde ciz */
+void panelleriCiz(Panel *paneller, int sutun, int genislik)
+{
+    for (int bas = 0; bas < ALGORITMA_SAYISI; bas += sutun)
+    {
+        for (int satir = 0; satir < panelYuk + 2; satir++)
+        {
+            printf("\x1b[2K ");
+            for (int k = bas; k < bas + sutun && k < ALGORITMA_SAYISI; k++)
+            {
+                panelSatiri(&paneller[k], &algoritmalar[k], satir, genislik);
+                printf("  ");
+            }
+            printf("\n");
+        }
+        printf("\x1b[2K\n");
+    }
+}
+
 /* ---------- Test ---------- */
 
 int tamsayiKarsilastir(const void *x, const void *y)
@@ -554,7 +662,9 @@ int testKomutu()
                 siralayiciBitir(&s);
             }
         }
-        printf("  %-12s %s\n", algoritmalar[al].ad, alHata ? "\x1b[1;91mhatalı\x1b[0m" : "\x1b[92mdoğru\x1b[0m");
+        printf("  ");
+        hizaliYaz(algoritmalar[al].ad, 13);
+        printf("%s\n", alHata ? "\x1b[1;91mhatalı\x1b[0m" : "\x1b[92mdoğru\x1b[0m");
         hata += alHata;
     }
     printf("\n%d deneme, %d hata.\n", deneme, hata);
@@ -571,7 +681,27 @@ int main(int argc, char *argv[])
     if (argc > 1 && strcmp(argv[1], "test") == 0)
         sonuc = testKomutu();
     else
-        printf("\x1b[1;97mSıralama Yarışı\x1b[0m\n");
+    {
+        /* Simdilik: baslangic durumunu ciz */
+        int n = 24, veri[24];
+        srand((unsigned)time(NULL));
+        veriUret(DESEN_RASTGELE, n, veri);
+        Panel paneller[ALGORITMA_SAYISI];
+        panelYuk = 8;
+        enKucukDeger = 1;
+        enBuyukDeger = n;
+        for (int k = 0; k < ALGORITMA_SAYISI; k++)
+        {
+            memset(&paneller[k], 0, sizeof(Panel));
+            siralayiciBaslat(&paneller[k].kayit, veri, n, 1);
+            paneller[k].a = veri;
+            paneller[k].vurguI = paneller[k].vurguJ = -1;
+        }
+        printf("\x1b[1;97mSıralama Yarışı\x1b[0m\n\n");
+        panelleriCiz(paneller, 4, 26);
+        for (int k = 0; k < ALGORITMA_SAYISI; k++)
+            siralayiciBitir(&paneller[k].kayit);
+    }
     fflush(stdout);
     return sonuc;
 }
